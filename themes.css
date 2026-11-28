@@ -1,0 +1,382 @@
+/* Appearance-mode tokens */
+body.theme-dark {
+  --color-bg: #0b0e16;
+  --color-surface: #111623;
+  --color-surface-raised: #171e2e;
+  --color-surface-inset: #0b0f19;
+  --color-text: #edf2ff;
+  --color-text-muted: #a3aec4;
+  --color-text-subtle: #75819a;
+  --color-border: #263149;
+  --color-border-strong: #354466;
+  --color-primary: var(--palette-primary-dark, #6957dd);
+  --color-primary-strong: var(--palette-strong-dark, #563fb3);
+  --color-primary-text: #ffffff;
+  --color-accent-text: var(--palette-accent-text-dark, #0b0e16);
+  --color-accent: var(--palette-accent-dark, #45d7cf);
+  --color-focus: var(--palette-focus-dark, #7ee9e1);
+  --color-success: #52d49a;
+  --color-warning: #f2bd62;
+  --color-danger: #ff737e;
+  --color-info: #77b7ff;
+  --color-shadow: 0 20px 60px rgb(0 0 0 / 32%);
+  --color-header-top: var(--color-surface);
+  --color-header-bottom: var(--color-surface);
+  --canvas-dot: rgb(139 151 184 / 12%);
+}
+
+body.theme-light {
+  --color-bg: #f4f6fb;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-inset: #edf1f8;
+  --color-text: #182235;
+  --color-text-muted: #58657b;
+  --color-text-subtle: #68758b;
+  --color-border: #dce2ee;
+  --color-border-strong: #bdc7dc;
+  --color-primary: var(--palette-primary-light, #5e4cdb);
+  --color-primary-strong: var(--palette-strong-light, #4c3dc2);
+  --color-primary-text: #ffffff;
+  --color-accent-text: var(--palette-accent-text-light, #ffffff);
+  --color-accent: var(--palette-accent-light, #0d928a);
+  --color-focus: var(--palette-focus-light, #4c3dc2);
+  --color-success: #188e5c;
+  --color-warning: #825500;
+  --color-danger: #b92e43;
+  --color-info: #145ca8;
+  --color-shadow: 0 20px 60px rgb(32 49 82 / 15%);
+  --color-header-top: var(--color-surface);
+  --color-header-bottom: var(--color-surface);
+  --canvas-dot: rgb(58 74 112 / 14%);
+}
+
+/* Skin: Default / Ecosystem */
+body.skin-default {
+  --radius-sm: 0.45rem;
+  --radius-md: 0.7rem;
+  --radius-lg: 1rem;
+}
+
+/* Skin: Cyberpunk / Night City */
+body.skin-cyberpunk {
+  --radius-sm: 0.2rem;
+  --radius-md: 0.35rem;
+  --radius-lg: 0.55rem;
+  --motion-normal: 180ms;
+}
+body.skin-cyberpunk.theme-dark {
+  --color-bg: #080812;
+  --color-surface: #10111f;
+  --color-surface-raised: #181a2b;
+  --color-surface-inset: #0c0d19;
+  --color-text: #f3f1ff;
+  --color-text-muted: #b7b2cc;
+  --color-text-subtle: #89839f;
+  --color-border: #302e4b;
+  --color-border-strong: #514d72;
+  --color-shadow: 0 20px 54px rgb(0 0 0 / 45%);
+  --canvas-dot: rgb(132 121 196 / 16%);
+}
+body.skin-cyberpunk.theme-light {
+  --color-bg: #f5f4fb;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-inset: #eceaf6;
+  --color-text: #201b37;
+  --color-text-muted: #554f70;
+  --color-text-subtle: #6d6783;
+  --color-border: #d3cee5;
+  --color-border-strong: #b8b0d3;
+  --color-shadow: 0 14px 35px rgb(40 31 79 / 12%);
+  --canvas-dot: rgb(69 55 117 / 13%);
+}
+body.skin-cyberpunk .node,
+body.skin-cyberpunk .workspace-card,
+body.skin-cyberpunk .context-menu,
+body.skin-cyberpunk .modal,
+body.skin-cyberpunk .settings-dialog {
+  border-radius: 0.2rem;
+}
+body.skin-cyberpunk .eyebrow,
+body.skin-cyberpunk .node-type {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Skin: Discord / Community */
+body.skin-discord {
+  --radius-sm: 0.6rem;
+  --radius-md: 0.85rem;
+  --radius-lg: 1.1rem;
+}
+body.skin-discord.theme-dark {
+  --color-bg: #1e1f22;
+  --color-surface: #2b2d31;
+  --color-surface-raised: #313338;
+  --color-surface-inset: #232428;
+  --color-text: #f2f3f5;
+  --color-text-muted: #c0c4ca;
+  --color-text-subtle: #9da3ac;
+  --color-border: #41434a;
+  --color-border-strong: #5a5d66;
+  --color-shadow: 0 18px 44px rgb(0 0 0 / 34%);
+  --canvas-dot: rgb(190 198 211 / 11%);
+}
+body.skin-discord.theme-light {
+  --color-bg: #f2f3f5;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-inset: #e7e9ed;
+  --color-text: #23272a;
+  --color-text-muted: #4f5660;
+  --color-text-subtle: #626b77;
+  --color-border: #d6d9df;
+  --color-border-strong: #b9c0ca;
+  --color-shadow: 0 14px 34px rgb(28 33 42 / 11%);
+  --canvas-dot: rgb(57 69 86 / 12%);
+}
+
+/* Skin: Solo Leveling / Shadow Monarch */
+body.skin-solo-leveling {
+  --radius-sm: 0.3rem;
+  --radius-md: 0.55rem;
+  --radius-lg: 0.8rem;
+}
+body.skin-solo-leveling.theme-dark {
+  --color-bg: #080b18;
+  --color-surface: #101529;
+  --color-surface-raised: #151d37;
+  --color-surface-inset: #080d1e;
+  --color-text: #e9eeff;
+  --color-text-muted: #aab7d8;
+  --color-text-subtle: #8492b0;
+  --color-border: #29365a;
+  --color-border-strong: #405486;
+  --color-shadow: 0 20px 58px rgb(0 4 22 / 48%);
+  --canvas-dot: rgb(101 133 207 / 15%);
+}
+body.skin-solo-leveling.theme-light {
+  --color-bg: #eff4ff;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f8faff;
+  --color-surface-inset: #e3eaff;
+  --color-text: #17213d;
+  --color-text-muted: #495c84;
+  --color-text-subtle: #627597;
+  --color-border: #cbd7ee;
+  --color-border-strong: #a7b9dc;
+  --color-shadow: 0 16px 40px rgb(32 56 104 / 12%);
+  --canvas-dot: rgb(57 87 145 / 13%);
+}
+body.skin-solo-leveling .workspace-card,
+body.skin-solo-leveling .inspector,
+body.skin-solo-leveling .node {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent), var(--color-shadow);
+}
+
+/* Skin: Xbox 360 / Blades and NXE */
+body.skin-xbox-360 {
+  --radius-sm: 0.3rem;
+  --radius-md: 0.45rem;
+  --radius-lg: 0.7rem;
+}
+body.skin-xbox-360.theme-dark {
+  --color-bg: #0a100c;
+  --color-surface: #121a15;
+  --color-surface-raised: #1b261e;
+  --color-surface-inset: #0c120e;
+  --color-text: #f0fff1;
+  --color-text-muted: #b8ccb9;
+  --color-text-subtle: #8ca18e;
+  --color-border: #304736;
+  --color-border-strong: #4c6952;
+  --color-shadow: 0 18px 48px rgb(0 0 0 / 36%);
+  --canvas-dot: rgb(126 176 132 / 13%);
+}
+body.skin-xbox-360.theme-light {
+  --color-bg: #f3f7f1;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-inset: #e8efe5;
+  --color-text: #19271a;
+  --color-text-muted: #506254;
+  --color-text-subtle: #697b6b;
+  --color-border: #d1ddcf;
+  --color-border-strong: #aebfa9;
+  --color-shadow: 0 14px 34px rgb(30 54 31 / 12%);
+  --canvas-dot: rgb(54 99 57 / 13%);
+}
+body.skin-xbox-360 .view-button.active {
+  box-shadow: inset 4px 0 var(--color-primary);
+}
+
+/* Skin: Windows XP / Classic Luna */
+body.skin-windows-xp {
+  --radius-sm: 0.25rem;
+  --radius-md: 0.35rem;
+  --radius-lg: 0.55rem;
+}
+body.skin-windows-xp.theme-dark {
+  --color-bg: #202b3c;
+  --color-surface: #29384f;
+  --color-surface-raised: #344965;
+  --color-surface-inset: #1d2736;
+  --color-text: #f2f6fd;
+  --color-text-muted: #c1cfdf;
+  --color-text-subtle: #9aabc0;
+  --color-border: #526985;
+  --color-border-strong: #7892b1;
+  --color-shadow: 0 12px 34px rgb(6 18 35 / 30%);
+  --color-header-top: #405f86;
+  --color-header-bottom: #304865;
+  --canvas-dot: rgb(188 209 235 / 14%);
+}
+body.skin-windows-xp.theme-light {
+  --color-bg: #e4edf9;
+  --color-surface: #edf4ff;
+  --color-surface-raised: #f7faff;
+  --color-surface-inset: #ffffff;
+  --color-text: #14233a;
+  --color-text-muted: #3b526f;
+  --color-text-subtle: #596e8b;
+  --color-border: #9db2cf;
+  --color-border-strong: #718fb5;
+  --color-shadow: 0 12px 30px rgb(31 57 91 / 18%);
+  --color-header-top: #eaf4ff;
+  --color-header-bottom: #ccdef3;
+  --canvas-dot: rgb(44 82 131 / 14%);
+}
+body.skin-windows-xp .topbar {
+  background: linear-gradient(180deg, var(--color-header-top), var(--color-header-bottom));
+}
+body.skin-windows-xp .button,
+body.skin-windows-xp .icon-button,
+body.skin-windows-xp .add-button,
+body.skin-windows-xp .node {
+  border-radius: var(--radius-sm);
+}
+
+/* Palette slot A-D values; each slot has readable dark and light mode actions. */
+body.skin-default.palette-a {
+  --palette-primary-dark: #6957dd; --palette-strong-dark: #563fb3; --palette-accent-dark: #45d7cf; --palette-focus-dark: #7ee9e1;
+  --palette-primary-light: #5e4cdb; --palette-strong-light: #4c3dc2; --palette-accent-light: #0d817b; --palette-focus-light: #4c3dc2;
+}
+body.skin-default.palette-b {
+  --palette-primary-dark: #a62462; --palette-strong-dark: #8c1e52; --palette-accent-dark: #ff9ab9; --palette-focus-dark: #ff9ab9;
+  --palette-primary-light: #ad1457; --palette-strong-light: #880e4f; --palette-accent-light: #b31358; --palette-focus-light: #880e4f;
+}
+body.skin-default.palette-c {
+  --palette-primary-dark: #475569; --palette-strong-dark: #394657; --palette-accent-dark: #cbd5e1; --palette-focus-dark: #cbd5e1;
+  --palette-primary-light: #475569; --palette-strong-light: #334155; --palette-accent-light: #475569; --palette-focus-light: #334155;
+}
+body.skin-default.palette-d {
+  --palette-primary-dark: #08776f; --palette-strong-dark: #06645e; --palette-accent-dark: #5eead4; --palette-focus-dark: #5eead4;
+  --palette-primary-light: #0f766e; --palette-strong-light: #115e59; --palette-accent-light: #0f766e; --palette-focus-light: #115e59;
+}
+body.skin-cyberpunk.palette-a {
+  --palette-primary-dark: #006779; --palette-strong-dark: #005566; --palette-accent-dark: #00e5ff; --palette-focus-dark: #00e5ff;
+  --palette-primary-light: #006779; --palette-strong-light: #005566; --palette-accent-light: #006779; --palette-focus-light: #005566;
+}
+body.skin-cyberpunk.palette-b {
+  --palette-primary-dark: #a51b75; --palette-strong-dark: #86155f; --palette-accent-dark: #ff75dc; --palette-focus-dark: #ff75dc;
+  --palette-primary-light: #a51b75; --palette-strong-light: #87165f; --palette-accent-light: #b51d80; --palette-focus-light: #87165f;
+}
+body.skin-cyberpunk.palette-c {
+  --palette-primary-dark: #496600; --palette-strong-dark: #3b5300; --palette-accent-dark: #d6ff62; --palette-focus-dark: #d6ff62;
+  --palette-primary-light: #496600; --palette-strong-light: #354900; --palette-accent-light: #557500; --palette-focus-light: #354900;
+}
+body.skin-cyberpunk.palette-d {
+  --palette-primary-dark: #5d36aa; --palette-strong-dark: #4b2b8a; --palette-accent-dark: #c4b5fd; --palette-focus-dark: #c4b5fd;
+  --palette-primary-light: #5d36aa; --palette-strong-light: #4c2a8f; --palette-accent-light: #7046c7; --palette-focus-light: #4c2a8f;
+}
+body.skin-discord.palette-a {
+  --palette-primary-dark: #4752c4; --palette-strong-dark: #3541a5; --palette-accent-dark: #b8c0ff; --palette-focus-dark: #b8c0ff;
+  --palette-primary-light: #4752c4; --palette-strong-light: #3541a5; --palette-accent-light: #5865f2; --palette-focus-light: #3541a5;
+}
+body.skin-discord.palette-b {
+  --palette-primary-dark: #a62462; --palette-strong-dark: #8c1e52; --palette-accent-dark: #ff9ab9; --palette-focus-dark: #ff9ab9;
+  --palette-primary-light: #ad1457; --palette-strong-light: #880e4f; --palette-accent-light: #b31358; --palette-focus-light: #880e4f;
+}
+body.skin-discord.palette-c {
+  --palette-primary-dark: #475569; --palette-strong-dark: #394657; --palette-accent-dark: #cbd5e1; --palette-focus-dark: #cbd5e1;
+  --palette-primary-light: #475569; --palette-strong-light: #334155; --palette-accent-light: #475569; --palette-focus-light: #334155;
+}
+body.skin-discord.palette-d {
+  --palette-primary-dark: #007d97; --palette-strong-dark: #006a81; --palette-accent-dark: #59d5ee; --palette-focus-dark: #59d5ee;
+  --palette-primary-light: #006b82; --palette-strong-light: #005568; --palette-accent-light: #007d97; --palette-focus-light: #005568;
+}
+body.skin-solo-leveling.palette-a {
+  --palette-primary-dark: #1d4ed8; --palette-strong-dark: #1e40af; --palette-accent-dark: #60a5fa; --palette-focus-dark: #60a5fa;
+  --palette-primary-light: #1d4ed8; --palette-strong-light: #1e40af; --palette-accent-light: #2563eb; --palette-focus-light: #1e40af;
+}
+body.skin-solo-leveling.palette-b {
+  --palette-primary-dark: #a12732; --palette-strong-dark: #851e28; --palette-accent-dark: #ff8a8a; --palette-focus-dark: #ff8a8a;
+  --palette-primary-light: #9f1239; --palette-strong-light: #881337; --palette-accent-light: #be123c; --palette-focus-light: #881337;
+}
+body.skin-solo-leveling.palette-c {
+  --palette-primary-dark: #087994; --palette-strong-dark: #06657b; --palette-accent-dark: #67e8f9; --palette-focus-dark: #67e8f9;
+  --palette-primary-light: #0e7490; --palette-strong-light: #155e75; --palette-accent-light: #0891b2; --palette-focus-light: #155e75;
+}
+body.skin-solo-leveling.palette-d {
+  --palette-primary-dark: #5b21b6; --palette-strong-dark: #4c1d95; --palette-accent-dark: #c4b5fd; --palette-focus-dark: #c4b5fd;
+  --palette-primary-light: #6d28d9; --palette-strong-light: #5b21b6; --palette-accent-light: #7c3aed; --palette-focus-light: #5b21b6;
+}
+body.skin-xbox-360.palette-a {
+  --palette-primary-dark: #0e6410; --palette-strong-dark: #0b530d; --palette-accent-dark: #74df78; --palette-focus-dark: #74df78;
+  --palette-primary-light: #107c10; --palette-strong-light: #0b5e0d; --palette-accent-light: #1d8a21; --palette-focus-light: #0b5e0d;
+}
+body.skin-xbox-360.palette-b {
+  --palette-primary-dark: #005a9e; --palette-strong-dark: #004578; --palette-accent-dark: #50a6ee; --palette-focus-dark: #50a6ee;
+  --palette-primary-light: #005a9e; --palette-strong-light: #004578; --palette-accent-light: #0078d4; --palette-focus-light: #004578;
+}
+body.skin-xbox-360.palette-c {
+  --palette-primary-dark: #805200; --palette-strong-dark: #684300; --palette-accent-dark: #f4c74f; --palette-focus-dark: #f4c74f;
+  --palette-primary-light: #7a4f00; --palette-strong-light: #5f3d00; --palette-accent-light: #9b6400; --palette-focus-light: #5f3d00;
+}
+body.skin-xbox-360.palette-d {
+  --palette-primary-dark: #a40f19; --palette-strong-dark: #850b14; --palette-accent-dark: #f8787d; --palette-focus-dark: #f8787d;
+  --palette-primary-light: #a40f19; --palette-strong-light: #800b14; --palette-accent-light: #d3141f; --palette-focus-light: #800b14;
+}
+body.skin-windows-xp.palette-a {
+  --palette-primary-dark: #005a9e; --palette-strong-dark: #004578; --palette-accent-dark: #63b3ed; --palette-focus-dark: #63b3ed;
+  --palette-primary-light: #005a9e; --palette-strong-light: #004578; --palette-accent-light: #0078d4; --palette-focus-light: #004578;
+}
+body.skin-windows-xp.palette-b {
+  --palette-primary-dark: #a61e4d; --palette-strong-dark: #82173d; --palette-accent-dark: #ff9ab9; --palette-focus-dark: #ff9ab9;
+  --palette-primary-light: #a61e4d; --palette-strong-light: #82173d; --palette-accent-light: #c53167; --palette-focus-light: #82173d;
+}
+body.skin-windows-xp.palette-c {
+  --palette-primary-dark: #506f11; --palette-strong-dark: #3f590d; --palette-accent-dark: #a3c85a; --palette-focus-dark: #a3c85a;
+  --palette-primary-light: #49650e; --palette-strong-light: #36500a; --palette-accent-light: #6b8e23; --palette-focus-light: #36500a;
+}
+body.skin-windows-xp.palette-d {
+  --palette-primary-dark: #475569; --palette-strong-dark: #394657; --palette-accent-dark: #cbd5e1; --palette-focus-dark: #cbd5e1;
+  --palette-primary-light: #475569; --palette-strong-light: #334155; --palette-accent-light: #77889f; --palette-focus-light: #334155;
+}
+
+/* Accent foregrounds are chosen for contrast against each palette/mode accent. */
+body.skin-default.palette-a { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-default.palette-b { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-default.palette-c { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-default.palette-d { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-cyberpunk.palette-a { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-cyberpunk.palette-b { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-cyberpunk.palette-c { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-cyberpunk.palette-d { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-discord.palette-a { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-discord.palette-b { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-discord.palette-c { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-discord.palette-d { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-solo-leveling.palette-a { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-solo-leveling.palette-b { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-solo-leveling.palette-c { --palette-accent-text-dark: #000000; --palette-accent-text-light: #000000; }
+body.skin-solo-leveling.palette-d { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-xbox-360.palette-a { --palette-accent-text-dark: #000000; --palette-accent-text-light: #000000; }
+body.skin-xbox-360.palette-b { --palette-accent-text-dark: #000000; --palette-accent-text-light: #000000; }
+body.skin-xbox-360.palette-c { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-xbox-360.palette-d { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-windows-xp.palette-a { --palette-accent-text-dark: #000000; --palette-accent-text-light: #000000; }
+body.skin-windows-xp.palette-b { --palette-accent-text-dark: #000000; --palette-accent-text-light: #ffffff; }
+body.skin-windows-xp.palette-c { --palette-accent-text-dark: #000000; --palette-accent-text-light: #000000; }
+body.skin-windows-xp.palette-d { --palette-accent-text-dark: #000000; --palette-accent-text-light: #000000; }

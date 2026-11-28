@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0d111c" />
+    <meta
+      name="description"
+      content="Projectium — canvas local para tarefas, notas e dependências."
+    />
+    <title>Projectium — visual workspace</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css"
+      integrity="sha512-z3gLpd7yknf1YoNbCzqRKc4qyor8gaKU1qmn+CShxbuBusANI9QpRohGBreCFkKxLhei6S9CQXFEbbKuqLg0DA=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="app-components.css" />
+    <link rel="stylesheet" href="themes.css" />
+  </head>
+  <body class="skin-default theme-dark palette-a">
+    <script>
+      (() => {
+        try {
+          const state = JSON.parse(localStorage.getItem("projectium:theme:v1"));
+          const skins = ["default", "cyberpunk", "discord", "solo-leveling", "xbox-360", "windows-xp"];
+          const modes = ["dark", "light"];
+          const palettes = ["a", "b", "c", "d"];
+          if (state && skins.includes(state.skin) && modes.includes(state.mode) && palettes.includes(state.palette)) {
+            document.body.classList.remove(
+              ...skins.map((value) => `skin-${value}`),
+              ...modes.map((value) => `theme-${value}`),
+              ...palettes.map((value) => `palette-${value}`),
+            );
+            document.body.classList.add(`skin-${state.skin}`, `theme-${state.mode}`, `palette-${state.palette}`);
+          }
+        } catch {
+          // Keep the safe default classes when stored preferences are invalid.
+        }
+      })();
+    </script>
+    <div
+      id="blocking-banner"
+      class="blocking-banner"
+      hidden
+      role="alertdialog"
+      aria-live="assertive"
+    >
+      <strong>Não foi possível salvar localmente.</strong>
+      <span
+        >O armazenamento do navegador pode estar cheio ou bloqueado. Exporte um
+        backup antes de continuar.</span
+      >
+      <button id="banner-export" class="button danger">Exportar backup</button>
+      <button id="banner-close" class="icon-button" type="button" aria-label="Close storage warning" data-i18n-aria="warning.close">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    <section id="storage-recovery-banner" class="storage-recovery-banner" hidden role="alert" aria-labelledby="storage-recovery-message">
+      <p id="storage-recovery-message" data-i18n="storage.recoveryMessage">Storage access changed. Reconnect the linked file or save a copy before continuing.</p>
+      <div class="storage-recovery-actions">
+        <button id="storage-reconnect-button" class="button ghost" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span data-i18n="storage.reconnect">Reconnect file</span></button>
+        <button id="storage-save-as-button" class="button ghost" type="button"><i class="fa-solid fa-download" aria-hidden="true"></i><span data-i18n="storage.saveAs">Save a copy</span></button>
+        <button id="storage-conflict-button" class="button danger ghost" type="button"><i class="fa-solid fa-code-compare" aria-hidden="true"></i><span data-i18n="storage.resolveConflict">Resolve conflict</span></button>
+      </div>
+    </section>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><img src="favicon.svg" alt="" onerror="this.closest('.brand-mark').hidden=true" /></span>
+        <div><strong>Projectium</strong><small>workspace local</small></div>
+      </div>
+      <div class="topbar-actions">
+        <button id="workspace-picker-button" class="button ghost" type="button" aria-haspopup="dialog" aria-label="Choose workspace" data-i18n-aria="workspace.openPicker">
+          <i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="workspace.openPicker">Workspace</span>
+        </button>
+        <button id="save-to-disk-button" class="button ghost" type="button" aria-label="Save workspace to disk" data-i18n-aria="storage.saveToDisk">
+          <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span data-i18n="storage.saveToDisk">Save to disk</span>
+        </button>
+        <span id="save-state" class="save-state"
+          ><span class="save-dot"></span>Salvo localmente</span
+        >
+        <select
+          id="language-select"
+          class="language-select"
+          aria-label="Language"
+        >
+          <option value="en">EN</option>
+          <option value="pt-BR">PT-BR</option>
+        </select>
+        <button
+          id="settings-button"
+          class="button ghost settings-trigger"
+          type="button"
+          aria-label="Open settings"
+        >
+          <i class="fa-solid fa-gear" aria-hidden="true"></i><span data-i18n="settings.openShort">Settings</span>
+        </button>
+        <button id="export-button" class="button ghost" type="button" aria-haspopup="dialog">
+          <i class="fa-solid fa-file-export" aria-hidden="true"></i><span data-i18n="export.open">Export</span>
+        </button>
+        <button id="import-button" class="button primary" type="button">
+          Importar
+        </button>
+        <input
+          id="file-input"
+          type="file"
+          accept="application/json,.json"
+          hidden
+        />
+      </div>
+    </header>
+    <main class="app-shell">
+      <aside class="sidebar" aria-label="Navegação do workspace">
+        <div id="sidebar-resizer" class="panel-resizer" data-panel-resizer="sidebar" role="separator" aria-orientation="vertical" tabindex="0"></div>
+        <section class="workspace-card">
+          <label for="workspace-name">Workspace</label>
+          <input
+            id="workspace-name"
+            value="Meu projeto"
+            maxlength="80"
+            aria-label="Nome do workspace"
+          />
+          <p>Um mapa vivo para transformar contexto em próximos passos.</p>
+        </section>
+        <nav class="view-nav" aria-label="Views">
+          <button class="view-button active" data-view="next" type="button">
+            <span class="view-icon"><i class="fa-solid fa-forward-step" aria-hidden="true"></i></span><span>Next Up</span
+            ><b id="count-next">0</b>
+          </button>
+          <button class="view-button" data-view="blocked" type="button">
+            <span class="view-icon"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i></span><span>Blocked</span
+            ><b id="count-blocked">0</b>
+          </button>
+          <button class="view-button" data-view="all" type="button">
+            <span class="view-icon"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i></span><span>All nodes</span
+            ><b id="count-all">0</b>
+          </button>
+          <button class="view-button" data-view="done" type="button">
+            <span class="view-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><span>Done</span
+            ><b id="count-done">0</b>
+          </button>
+        </nav>
+        <div class="sidebar-divider"></div>
+        <section class="sidebar-section">
+          <div class="section-label"><span>Adicionar ao canvas</span></div>
+          <div class="add-grid">
+            <button class="add-button task" data-add="task" type="button">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Task</span>
+            </button>
+            <button class="add-button note" data-add="note" type="button">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Note</span>
+            </button>
+            <button class="add-button group" data-add="group" type="button">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Group</span>
+            </button>
+            <button class="add-button reference" data-add="reference" type="button">
+              <i class="fa-solid fa-link" aria-hidden="true"></i><span>Reference</span>
+            </button>
+            <button class="add-button script" data-add="script" type="button">
+              <i class="fa-solid fa-code" aria-hidden="true"></i><span>Script</span>
+            </button>
+            <button class="add-button todo" data-add="todo" type="button">
+              <i class="fa-solid fa-list-check" aria-hidden="true"></i><span data-i18n="node.type.todo">Todo List</span>
+            </button>
+            <button class="add-button chart" data-add="chart" type="button">
+              <i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span data-i18n="node.type.chart">Chart</span>
+            </button>
+          </div>
+        </section>
+        <section class="sidebar-section sidebar-help">
+          <div class="section-label"><span>Atalhos</span></div>
+          <p>Arraste o canvas vazio para mover a visualização</p>
+          <p><kbd>Ctrl/Cmd</kbd> + <kbd>Enter</kbd> conclui a tarefa</p>
+          <p>Duplo clique em um node abre o editor</p>
+        </section>
+      </aside>
+      <section class="workspace" aria-label="Canvas do Projectium">
+        <div class="canvas-toolbar">
+          <div class="toolbar-context">
+            <label class="visually-hidden" for="canvas-search" data-i18n="search.placeholder">Search canvas</label>
+            <input id="canvas-search" type="search" autocomplete="off" placeholder="Search canvas" aria-label="Search canvas" data-i18n-aria="search.placeholder" data-i18n-placeholder="search.placeholder" />
+            <span class="eyebrow"
+              >CANVAS / <span id="toolbar-view">NEXT UP</span></span
+            </span><span id="node-count-label">0 nodes · 0 edges</span><span id="selection-count" class="selection-count"></span>
+          </div>
+          <div class="toolbar-actions">
+            <button id="undo-button" class="button ghost" type="button" aria-label="Undo" data-i18n-aria="history.undo"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span data-i18n="history.undo">Undo</span></button>
+            <button id="redo-button" class="button ghost" type="button" aria-label="Redo" data-i18n-aria="history.redo"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span data-i18n="history.redo">Redo</span></button>
+            <button id="inspector-dock-toggle" class="button ghost" type="button" aria-label="Dock inspector" data-i18n-aria="panels.dock">
+              <i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i><span data-i18n="panels.dock">Dock inspector</span>
+            </button>
+            <button id="toggle-panels-button" class="button ghost" type="button" aria-expanded="true" aria-label="Hide side panels">
+              <i class="fa-solid fa-table-columns" aria-hidden="true"></i><span data-i18n="panels.hide">Hide panels</span>
+            </button>
+            <button id="connect-button" class="button ghost" type="button">
+              <i class="fa-solid fa-link" aria-hidden="true"></i> Conectar
+            </button>
+            <button id="layout-button" class="button ghost" type="button">
+              <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Auto-layout
+            </button>
+            <button id="reset-view-button" class="button ghost" type="button">
+              <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Centralizar
+            </button>
+            <button id="show-welcome-button" class="button ghost" type="button" hidden>
+              <i class="fa-solid fa-circle-question" aria-hidden="true"></i><span data-i18n="welcome.show">Welcome</span>
+            </button>
+          </div>
+        </div>
+        <div
+          id="canvas"
+          class="canvas"
+          tabindex="0"
+          aria-label="Área de canvas interativa"
+          aria-haspopup="menu"
+          aria-controls="context-menu"
+          aria-keyshortcuts="Shift+F10"
+        >
+            <svg id="edge-layer" class="edge-layer" role="group" aria-label="Canvas connections">
+            <defs>
+              <marker
+                id="arrow-depends"
+                viewBox="0 0 10 10"
+                markerWidth="10"
+                markerHeight="10"
+                refX="9.2"
+                refY="5"
+                orient="auto"
+                markerUnits="strokeWidth"
+              >
+                <path d="M0,0 L10,5 L0,10 z"></path>
+              </marker>
+              <marker
+                id="arrow-relates"
+                viewBox="0 0 10 10"
+                markerWidth="10"
+                markerHeight="10"
+                refX="9.2"
+                refY="5"
+                orient="auto"
+                markerUnits="strokeWidth"
+              >
+                <path d="M0,0 L10,5 L0,10 z"></path>
+              </marker>
+              <marker id="origin-dot" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="5" refY="5" markerUnits="userSpaceOnUse">
+                <circle cx="5" cy="5" r="3.5" fill="#52d49a" stroke="#0b0e16" stroke-width="1.5"></circle>
+              </marker>
+            </defs>
+            <g id="edge-group"></g>
+          </svg>
+          <div id="canvas-transform" class="canvas-transform"></div>
+          <div id="empty-state" class="empty-state" hidden>
+            <section class="welcome-card" aria-labelledby="welcome-title">
+              <header class="welcome-header">
+                <span class="welcome-mark" aria-hidden="true"><i class="fa-solid fa-lightbulb"></i></span>
+                <button id="dismiss-welcome" class="welcome-dismiss" type="button" aria-label="Close welcome message" data-i18n-aria="welcome.closeLabel">
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i><span data-i18n="welcome.close">Close</span>
+                </button>
+              </header>
+              <h1 id="welcome-title" data-i18n="canvas.empty.title">Comece pelo que importa.</h1>
+              <p data-i18n="canvas.empty.body">
+                Adicione uma task, nota ou grupo. Depois arraste, conecte e deixe o grafo mostrar o próximo movimento.
+              </p>
+              <button class="button primary" data-add="task" type="button">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i><span data-i18n="canvas.empty.action">Create first task</span>
+              </button>
+            </section>
+          </div>
+          <div class="zoom-control">
+            <button id="zoom-out" class="icon-button" type="button" aria-label="Zoom out" data-i18n-aria="zoom.out">
+              <i class="fa-solid fa-minus" aria-hidden="true"></i></button
+            ><span id="zoom-label">100%</span
+            ><button
+              id="zoom-in"
+              class="icon-button"
+              type="button"
+              aria-label="Zoom in"
+              data-i18n-aria="zoom.in"
+            >
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div id="toast" class="toast" role="status" aria-live="polite"></div>
+          <div
+            id="context-menu"
+            class="context-menu"
+            hidden
+            role="menu"
+            aria-label="Menu do canvas"
+          >
+            <button
+              type="button"
+              data-context-action="add-task"
+              role="menuitem"
+            >
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> Adicionar task
+            </button>
+            <button
+              type="button"
+              data-context-action="add-note"
+              role="menuitem"
+            >
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> Adicionar note
+            </button>
+            <button type="button" data-context-action="add-reference" role="menuitem">
+              <i class="fa-solid fa-link" aria-hidden="true"></i><span data-i18n="menu.addReference">Adicionar referência</span>
+            </button>
+            <button type="button" data-context-action="add-script" role="menuitem">
+              <i class="fa-solid fa-code" aria-hidden="true"></i><span data-i18n="menu.addScript">Adicionar script</span>
+            </button>
+            <button type="button" data-context-action="add-todo" role="menuitem">
+              <i class="fa-solid fa-list-check" aria-hidden="true"></i><span data-i18n="menu.addTodo">Add Todo List</span>
+            </button>
+            <button type="button" data-context-action="add-chart" role="menuitem">
+              <i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span data-i18n="menu.addChart">Add Chart</span>
+            </button>
+            <button
+              type="button"
+              data-context-action="add-group"
+              role="menuitem"
+            >
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> Adicionar group
+            </button>
+            <div class="context-divider"></div>
+            <button type="button" data-context-action="connect" role="menuitem">
+              <i class="fa-solid fa-link" aria-hidden="true"></i> Iniciar conexão
+            </button>
+            <button type="button" data-context-action="center" role="menuitem">
+              <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Centralizar seleção
+            </button>
+            <div class="context-divider"></div>
+            <button
+              type="button"
+              data-context-action="duplicate"
+              role="menuitem"
+            >
+              <i class="fa-regular fa-copy" aria-hidden="true"></i><span data-i18n="menu.duplicate">Duplicar seleção</span>
+            </button>
+            <button type="button" data-context-action="label" role="menuitem">
+              <i class="fa-solid fa-pen" aria-hidden="true"></i><span data-i18n="menu.editLabel">Editar rótulo</span>
+            </button>
+            <button type="button" data-context-action="color" role="menuitem">
+              <i class="fa-solid fa-palette" aria-hidden="true"></i><span data-i18n="menu.changeColor">Mudar cor</span>
+            </button>
+            <button type="button" data-context-action="icon" role="menuitem">
+              <i class="fa-solid fa-icons" aria-hidden="true"></i><span data-i18n="menu.selectIcon">Selecionar ícone</span>
+            </button>
+            <button type="button" data-context-action="pin" role="menuitem">
+              <i class="fa-solid fa-thumbtack" aria-hidden="true"></i><span data-i18n="menu.togglePin">Fixar / desafixar seleção</span>
+            </button>
+            <button type="button" data-context-action="group" role="menuitem">
+              <i class="fa-solid fa-object-group" aria-hidden="true"></i><span data-i18n="node.groupSelection">Agrupar seleção</span>
+            </button>
+            <button type="button" data-context-action="ungroup" role="menuitem">
+              <i class="fa-solid fa-object-ungroup" aria-hidden="true"></i><span data-i18n="menu.ungroup">Desagrupar seleção</span>
+            </button>
+            <button type="button" data-context-action="front" role="menuitem">
+              <i class="fa-solid fa-up-long" aria-hidden="true"></i><span data-i18n="menu.bringFront">Trazer para frente</span>
+            </button>
+            <button type="button" data-context-action="back" role="menuitem">
+              <i class="fa-solid fa-down-long" aria-hidden="true"></i><span data-i18n="menu.sendBack">Enviar para trás</span>
+            </button>
+            <button
+              type="button"
+              data-context-action="delete"
+              role="menuitem"
+              class="context-danger"
+            >
+              <i class="fa-solid fa-trash" aria-hidden="true"></i> Excluir seleção
+            </button>
+          </div>
+        </div>
+        <footer class="statusbar">
+          <span><span class="status-live"></span><span data-i18n="status.offline">Offline first</span></span>
+          <span id="storage-status">localStorage · autosave 400ms</span>
+          <button id="durable-status" class="text-button" type="button" aria-haspopup="dialog">Durable browser storage: off</button>
+          <span id="backup-status" data-i18n="storage.backupNotConfigured">No backup configured</span>
+          <span id="cycle-warning" class="cycle-warning-label" role="status" hidden data-i18n="connection.cycleWarning">Dependency cycle detected</span>
+          <span class="status-spacer"></span><span>Projectium v1</span>
+        </footer>
+      </section>
+      <aside id="inspector" class="inspector" aria-label="Editor do node">
+        <div id="inspector-resizer" class="panel-resizer" data-panel-resizer="inspector" role="separator" aria-orientation="vertical" tabindex="0"></div>
+        <div class="inspector-panel-toolbar">
+          <span id="inspector-drag-handle" class="inspector-drag-handle eyebrow" tabindex="-1" role="button" aria-label="Move floating inspector" data-i18n-aria="panels.dragInspector"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i><span data-i18n="panels.inspector">INSPECTOR</span></span>
+          <div id="inspector-float-controls" class="inspector-window-controls" hidden>
+            <button id="inspector-float-dock" class="icon-button inspector-window-button" type="button" aria-label="Dock inspector" data-i18n-aria="panels.dock"><i class="fa-solid fa-window-restore" aria-hidden="true"></i></button>
+            <button id="inspector-float-close" class="icon-button inspector-window-button" type="button" aria-label="Close editor" data-i18n-aria="inspector.close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <div class="inspector-empty">
+          <span aria-hidden="true"><i class="fa-solid fa-hand-pointer"></i></span>
+          <h2>Nenhum node selecionado</h2>
+          <p>
+            Selecione algo no canvas para editar conteúdo, posição e conexões.
+          </p>
+        </div>
+        <div id="multi-selection" class="multi-selection" hidden>
+          <span aria-hidden="true"><i class="fa-solid fa-object-group"></i></span>
+          <h2 data-i18n="node.multiTitle">Múltiplos nodes selecionados</h2>
+          <p id="multi-selection-count"></p>
+          <button id="group-selected-button" class="button primary" type="button" data-i18n="node.groupSelection">Agrupar seleção</button>
+          <button id="pin-selected-button" class="button ghost" type="button" data-i18n="node.pinSelection">Fixar / desafixar</button>
+        </div>
+        <form id="node-form" hidden>
+          <div class="inspector-header">
+            <div>
+              <span class="eyebrow" id="inspector-type">TASK</span>
+              <h2 id="inspector-title">Edit node</h2>
+            </div>
+            <button
+              id="close-inspector"
+              class="icon-button"
+              type="button"
+              aria-label="Close editor"
+              data-i18n-aria="inspector.close"
+            >
+              <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+          </div>
+          <label for="node-title" data-i18n="node.title">Título</label
+          ><input id="node-title" maxlength="160" required />
+          <div id="reference-options" hidden>
+            <label for="node-url" data-i18n="node.referenceUrl">URL da referência</label>
+            <input id="node-url" type="url" placeholder="https://example.com" autocomplete="url" />
+          </div>
+          <div id="script-options" hidden>
+            <label for="script-language" data-i18n="node.scriptLanguage">Linguagem</label>
+            <div class="select-wrap">
+            <select id="script-language">
+              <option value="html">HTML</option>
+              <option value="javascript">JavaScript</option>
+              <option value="css">CSS</option>
+              <option value="python">Python</option>
+              <option value="rust">Rust</option>
+              <option value="c">C</option>
+              <option value="cpp">C++</option>
+              <option value="csharp">C#</option>
+              <option value="objective-c">Objective-C</option>
+              <option value="lua">Lua</option>
+              <option value="luau">Luau</option>
+            </select>
+            </div>
+          </div>
+          <section id="chart-options" class="chart-options" hidden aria-labelledby="chart-options-title">
+            <h3 id="chart-options-title" data-i18n="chart.optionsTitle">Chart data</h3>
+            <label for="chart-type" data-i18n="chart.typeLabel">Chart type</label>
+            <div class="select-wrap">
+              <select id="chart-type">
+                <option value="pie" data-i18n="chart.type.pie">Pie</option>
+                <option value="bar" data-i18n="chart.type.bar">Bar</option>
+                <option value="line" data-i18n="chart.type.line">Line</option>
+              </select>
+            </div>
+            <label for="chart-data" data-i18n="chart.dataLabel">Labels and values</label>
+            <textarea id="chart-data" rows="5" spellcheck="false" placeholder="Design, 42&#10;Build, 28"></textarea>
+            <p class="field-hint" data-i18n="chart.dataHint">One label, number pair per line.</p>
+          </section>
+          <label id="node-content-label" for="node-content" data-i18n="node.content">Conteúdo</label
+          ><textarea
+            id="node-content"
+            rows="7"
+            placeholder="Escreva contexto, links ou uma próxima ação..."
+            spellcheck="false"
+          ></textarea>
+          <div id="script-editor" class="code-editor" hidden>
+            <pre class="code-editor-highlight" aria-hidden="true"><code id="code-highlight"></code></pre>
+            <textarea id="script-code" rows="9" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="Script source code"></textarea>
+          </div>
+          <section id="todo-options" class="todo-options" hidden aria-labelledby="todo-items-title">
+            <h3 id="todo-items-title" data-i18n="todo.itemsTitle">List items</h3>
+            <div id="todo-items-editor" class="todo-items-editor"></div>
+            <button id="todo-add-item" class="button ghost todo-add-button" type="button">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i><span data-i18n="todo.addItem">Add item</span>
+            </button>
+          </section>
+          <div id="task-options">
+            <label class="check-row"
+              ><input id="node-done" type="checkbox" /><span
+                >Marcar como concluída</span
+              ></label
+            >
+            <section id="task-subtask-options" class="task-subtask-options" aria-labelledby="task-subtasks-title">
+              <h3 id="task-subtasks-title" data-i18n="subtask.title">Subtasks</h3>
+              <div id="task-subtasks-editor" class="todo-items-editor"></div>
+              <button id="task-add-subtask" class="button ghost todo-add-button" type="button">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i><span data-i18n="subtask.add">Add subtask</span>
+              </button>
+            </section>
+          </div>
+          <div id="group-options" hidden>
+            <label class="check-row"><input id="node-collapsed" type="checkbox" /><span data-i18n="node.groupCollapsed">Grupo recolhido</span></label>
+            <button id="group-layout-button" class="button ghost group-layout-button" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span data-i18n="layout.group">Auto-layout contents</span></button>
+          </div>
+          <label class="check-row pin-row"><input id="node-pinned" type="checkbox" /><span data-i18n="node.pin">Fixar este node</span></label>
+          <fieldset class="node-style-fieldset">
+            <legend data-i18n="node.colorLabel">Cor do node</legend>
+            <div id="node-color-options" class="node-color-options" role="group" aria-label="Escolher cor do node"></div>
+          </fieldset>
+          <fieldset class="node-style-fieldset">
+            <legend data-i18n="node.iconLabel">Ícone do node</legend>
+            <div id="node-icon-options" class="node-icon-options" role="group" aria-label="Escolher ícone do node"></div>
+          </fieldset>
+          <div class="inspector-meta">
+            <span id="node-status" class="status-pill">unlocked</span
+            ><span id="node-position">x 0 · y 0</span>
+          </div>
+          <div class="inspector-actions">
+            <button id="delete-node" class="button danger ghost" type="button">
+              Excluir node</button
+            ><button class="button primary" type="submit">Salvar node</button>
+          </div>
+          <div class="connection-box">
+            <div class="section-label">
+              <span>Conexões</span
+              ><button id="inspector-connect" class="text-button" type="button">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> adicionar
+              </button>
+            </div>
+            <div id="connection-list"></div>
+          </div>
+        </form>
+        <button id="inspector-resize-corner" class="inspector-resize-corner" type="button" aria-label="Resize floating inspector" data-i18n-aria="panels.resizeFloatingInspector" hidden><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i></button>
+      </aside>
+    </main>
+    <dialog id="workspace-dialog" class="modal workspace-dialog" aria-labelledby="workspace-dialog-title">
+      <form method="dialog" id="workspace-dialog-form">
+        <div class="modal-header">
+          <div><span class="eyebrow">PROJECTIUM</span><h2 id="workspace-dialog-title" data-i18n="workspace.dialogTitle">Choose a workspace</h2></div>
+          <button class="icon-button" type="submit" value="cancel" aria-label="Close workspace picker" data-i18n-aria="workspace.closePicker"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <label class="dialog-field" for="workspace-select" data-i18n="workspace.selectLabel">Available workspaces</label>
+        <select id="workspace-select" aria-label="Available workspaces" data-i18n-aria="workspace.selectLabel"></select>
+        <div class="workspace-choice-grid">
+          <button id="workspace-new-browser" class="button ghost" type="button"><i class="fa-solid fa-window-maximize" aria-hidden="true"></i><span data-i18n="workspace.newBrowser">Create browser workspace</span></button>
+          <button id="workspace-new-file" class="button ghost" type="button"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i><span data-i18n="workspace.newFile">Create linked file workspace</span></button>
+        </div>
+        <div class="workspace-choice-grid">
+          <button id="workspace-open-json" class="button ghost" type="button"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="workspace.openJson">Open workspace JSON</span></button>
+          <button id="workspace-import-merge" class="button ghost" type="button"><i class="fa-solid fa-code-merge" aria-hidden="true"></i><span data-i18n="workspace.importMerge">Merge JSON into current workspace</span></button>
+        </div>
+        <input id="workspace-file-input" type="file" accept="application/json,.json" hidden />
+        <section id="storage-risk-copy" class="storage-risk-copy" role="note" aria-labelledby="storage-risk-heading">
+          <h3 id="storage-risk-heading" data-i18n="storage.riskTitle">Know where your work lives</h3>
+          <p data-i18n="storage.riskIntro">Browser-managed workspace data can be removed when site data is cleared, in private browsing, or under storage pressure.</p>
+          <ul>
+            <li data-i18n="storage.riskChromium">On supporting Chromium browsers, link a local file so changes can be written to that file.</li>
+            <li data-i18n="storage.riskSafari">On Safari, install the Projectium PWA to keep the workspace in its app context.</li>
+            <li data-i18n="storage.riskDownload">Periodically download a JSON copy and store it somewhere safe.</li>
+          </ul>
+          <p class="storage-risk-emphasis" data-i18n="storage.riskApiNotBackup">Browser storage and file APIs are not backups. Keep periodic downloaded copies.</p>
+        </section>
+        <label id="storage-risk-ack-row" class="storage-risk-ack-row" for="storage-risk-ack"><input id="storage-risk-ack" type="checkbox" /><span data-i18n="storage.riskAcknowledge">I understand browser storage can be cleared and will keep a separate backup.</span></label>
+        <div class="modal-actions">
+          <button id="workspace-continue" class="button primary" type="submit" value="continue" data-i18n="workspace.continue">Continue</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="durable-status-dialog" class="modal" aria-labelledby="durable-status-title">
+      <form method="dialog">
+        <div class="modal-header"><div><span class="eyebrow">PROJECTIUM</span><h2 id="durable-status-title" data-i18n="storage.durableTitle">Storage and backup status</h2></div><button class="icon-button" type="submit" value="close" aria-label="Close storage status" data-i18n-aria="storage.closeStatus"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+        <p data-i18n="storage.durableDetails">Browser persistence can reduce eviction risk, but it does not protect against clearing site data, device loss, or corruption. Keep a separate downloaded backup.</p>
+        <section class="snapshot-section" aria-labelledby="snapshot-title"><h3 id="snapshot-title" data-i18n="storage.snapshots">Recovery snapshots</h3><div id="snapshot-list" role="list"></div></section>
+        <div class="modal-actions"><button class="button primary" type="submit" value="close" data-i18n="workspace.done">Done</button></div>
+      </form>
+    </dialog>
+    <dialog id="workspace-conflict-dialog" class="modal" aria-labelledby="workspace-conflict-title">
+      <div class="workspace-conflict-body">
+        <div class="modal-header"><div><span class="eyebrow">PROJECTIUM</span><h2 id="workspace-conflict-title" data-i18n="storage.conflictTitle">Workspace versions differ</h2></div></div>
+        <p data-i18n="storage.conflictDescription">Choose which version to keep, or copy the other version before resolving the conflict.</p>
+        <div class="modal-actions conflict-actions">
+          <button id="conflict-file" class="button ghost" type="button"><i class="fa-solid fa-file" aria-hidden="true"></i><span data-i18n="storage.conflictUseFile">Use file version</span></button>
+          <button id="conflict-browser" class="button ghost" type="button"><i class="fa-solid fa-hard-drive" aria-hidden="true"></i><span data-i18n="storage.conflictUseBrowser">Use browser version</span></button>
+          <button id="conflict-copy" class="button primary" type="button"><i class="fa-solid fa-copy" aria-hidden="true"></i><span data-i18n="storage.conflictCopy">Save a copy first</span></button>
+          <button id="conflict-cancel" class="button ghost" type="button" data-i18n="workspace.cancel">Cancel</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="command-palette" class="command-palette">
+      <form method="dialog" id="command-form">
+        <div class="palette-heading">
+          <span class="eyebrow">COMMAND PALETTE</span
+          ><kbd>Ctrl/Cmd + Space</kbd>
+        </div>
+        <input
+          id="command-search"
+          autocomplete="off"
+          placeholder="Buscar ação ou inserir node..."
+          aria-label="Buscar comando"
+        />
+        <div id="command-list" class="command-list"></div>
+        <p class="palette-hint">
+          Use ↑ ↓ para navegar · Enter para executar · Esc para fechar
+        </p>
+      </form>
+    </dialog>
+    <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+      <form method="dialog" id="settings-form">
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow">PROJECTIUM</span>
+            <h2 id="settings-title" data-i18n="settings.title">Configurações</h2>
+          </div>
+          <button class="icon-button" type="submit" value="cancel" aria-label="Close settings">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="settings-grid">
+          <label>
+            <span data-i18n="settings.skin">Skin</span>
+            <select id="skin-setting">
+              <option value="default">Default / Ecosystem</option>
+              <option value="cyberpunk">Cyberpunk / Night City</option>
+              <option value="discord">Discord / Community</option>
+              <option value="solo-leveling">Solo Leveling / Shadow Monarch</option>
+              <option value="xbox-360">Xbox 360 / Blades and NXE</option>
+              <option value="windows-xp">Windows XP / Classic Luna</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="settings.appearance">Appearance</span>
+            <select id="appearance-setting">
+              <option value="dark" data-i18n="settings.dark">Dark</option>
+              <option value="light" data-i18n="settings.light">Light</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="settings.language">Language</span>
+            <select id="settings-language">
+              <option value="en">English</option>
+              <option value="pt-BR">Português (Brasil)</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="settings.grid">Canvas grid</span>
+            <select id="grid-setting">
+              <option value="dots">Dots</option>
+              <option value="lines">Lines</option>
+              <option value="none">None</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="settings.zoomMax">Maximum zoom</span>
+            <input id="zoom-limit-setting" type="number" min="1" max="3" step="0.1" value="1.8" />
+          </label>
+          <label>
+            <span data-i18n="settings.connectionCurve">Connection curves</span>
+            <select id="connection-curve-setting">
+              <option value="free" data-i18n="settings.connectionCurveFree">Free</option>
+              <option value="orthogonal" data-i18n="settings.connectionCurveOrthogonal">90º Degree</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="settings.connectionLine">Connection line</span>
+            <select id="connection-line-setting">
+              <option value="spaced" data-i18n="settings.connectionLineSpaced">Spaced</option>
+              <option value="dotted" data-i18n="settings.connectionLineDotted">Dotted</option>
+              <option value="continuous" data-i18n="settings.connectionLineContinuous">Continuous</option>
+            </select>
+          </label>
+        </div>
+        <fieldset class="palette-setting">
+          <legend data-i18n="settings.palette">Palette</legend>
+          <div id="palette-options" class="palette-options" role="group" aria-label="Choose a color palette"></div>
+        </fieldset>
+        <div class="modal-actions">
+          <button class="button ghost" type="submit" value="cancel" data-i18n="settings.cancel">Cancel</button>
+          <button class="button primary" type="submit" value="save" data-i18n="settings.save">Save settings</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="export-dialog" class="modal export-dialog" aria-labelledby="export-dialog-title">
+      <div class="export-dialog-body">
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow">PROJECTIUM</span>
+            <h2 id="export-dialog-title" data-i18n="export.dialogTitle">Export</h2>
+          </div>
+          <button id="export-close" class="icon-button" type="button" aria-label="Close export options" data-i18n-aria="export.close">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="export-tabs" role="tablist" aria-label="Export format">
+          <button id="export-tab-json" class="export-tab active" type="button" role="tab" aria-selected="true" aria-controls="export-panel-json" data-export-tab="json" data-i18n="export.jsonTab">Export JSON</button>
+          <button id="export-tab-image" class="export-tab" type="button" role="tab" aria-selected="false" aria-controls="export-panel-image" data-export-tab="image" data-i18n="export.imageTab">Export image</button>
+          <button id="export-tab-markdown" class="export-tab" type="button" role="tab" aria-selected="false" aria-controls="export-panel-markdown" data-export-tab="markdown" data-i18n="export.markdownTab">Export Markdown</button>
+        </div>
+        <section id="export-panel-json" class="export-panel" role="tabpanel" aria-labelledby="export-tab-json">
+          <p data-i18n="export.jsonDescription">Download the editable Projectium workspace file.</p>
+          <div class="modal-actions"><button id="export-json-button" class="button primary" type="button" data-i18n="export.jsonDownload">Download project JSON</button></div>
+        </section>
+        <section id="export-panel-image" class="export-panel" role="tabpanel" aria-labelledby="export-tab-image" hidden>
+          <fieldset class="export-filter-options">
+            <legend data-i18n="export.hideCategories">Hide task categories</legend>
+            <label><input id="export-hide-next" type="checkbox"><span data-i18n="export.hideNext">Next Up</span></label>
+            <label><input id="export-hide-blocked" type="checkbox"><span data-i18n="export.hideBlocked">Blocked</span></label>
+            <label><input id="export-hide-done" type="checkbox"><span data-i18n="export.hideDone">Done</span></label>
+          </fieldset>
+          <label class="export-format-label" for="export-image-format">
+            <span data-i18n="export.outputFormat">Output format</span>
+            <select id="export-image-format">
+              <option value="svg">SVG</option>
+              <option value="png">PNG</option>
+              <option value="jpg">JPG</option>
+            </select>
+          </label>
+          <div class="modal-actions"><button id="export-image-download" class="button primary" type="button" data-i18n="export.imageTab">Export image</button></div>
+        </section>
+        <section id="export-panel-markdown" class="export-panel" role="tabpanel" aria-labelledby="export-tab-markdown" hidden>
+          <p data-i18n="export.markdownDescription">Download a structured Markdown guide to the canvas, nodes, and relationships.</p>
+          <div class="modal-actions"><button id="export-markdown-button" class="button primary" type="button" data-i18n="export.markdownDownload">Download Markdown</button></div>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="edge-dialog" class="modal">
+      <form method="dialog" id="edge-form">
+        <div class="modal-header">
+          <div>
+            <span class="eyebrow">NOVA CONEXÃO</span>
+            <h2>Como estes nodes se relacionam?</h2>
+          </div>
+          <button class="icon-button" type="submit" value="cancel" aria-label="Close connection dialog">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p id="edge-description">Escolha o tipo de aresta.</p>
+        <div class="edge-options">
+          <label
+            ><input
+              type="radio"
+              name="edge-kind"
+              value="depends"
+              checked
+            /><span
+              ><strong>depends</strong
+              ><small
+                >O primeiro bloqueia o segundo até ser concluído.</small
+              ></span
+            ></label
+          ><label
+            ><input type="radio" name="edge-kind" value="relates" /><span
+              ><strong>relates</strong
+              ><small>Relação visual, sem alterar o status.</small></span
+            ></label
+          >
+        </div>
+        <div class="modal-actions">
+          <button class="button ghost" type="submit" value="cancel">Cancelar</button
+          ><button class="button primary" type="submit" value="default">Criar conexão</button>
+        </div>
+      </form>
+    </dialog>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).catch(() => {});
+        });
+      }
+    </script>
+    <script src="app.js" type="module"></script>
+  </body>
+</html>

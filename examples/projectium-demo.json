@@ -1,0 +1,403 @@
+{
+  "format": "projectium",
+  "version": 1,
+  "meta": {
+    "workspace": "Projectium Demo - Product Launch",
+    "createdAt": "2026-11-28T14:00:00.000Z",
+    "updatedAt": "2026-11-28T14:10:58.108Z"
+  },
+  "viewport": {
+    "x": 12,
+    "y": 18,
+    "zoom": 0.68
+  },
+  "settings": {
+    "theme": "dark",
+    "connectionCurve": "orthogonal",
+    "connectionLine": "dotted"
+  },
+  "nodes": [
+    {
+      "completedAt": "2026-11-27T16:30:00.000Z",
+      "content": "Agree on the audience and the success measure before building.",
+      "description": "Agree on the audience and the success measure before building.",
+      "items": [],
+      "x": 910,
+      "y": 140,
+      "category": "Workflow",
+      "icon": "fa-circle-check",
+      "accentColor": "#53c78c",
+      "width": 292,
+      "height": 144,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 1,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "task-goal-confirmed",
+      "type": "task",
+      "title": "Confirm the launch goal"
+    },
+    {
+      "completedAt": null,
+      "content": "Choose the smallest useful feature set and write down what is out of scope.",
+      "description": "Choose the smallest useful feature set and write down what is out of scope.",
+      "items": [],
+      "x": 910,
+      "y": 360,
+      "category": "Workflow",
+      "icon": "fa-diagram-project",
+      "accentColor": "#54a7ff",
+      "width": 310,
+      "height": 152,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 2,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "task-scope-release",
+      "type": "task",
+      "title": "Define the first release scope",
+      "subtasks": [
+        { "id": "subtask-scope-audience", "text": "Choose the first target audience", "completed": true },
+        { "id": "subtask-scope-feature", "text": "Select the smallest useful feature set", "completed": false },
+        { "id": "subtask-scope-metric", "text": "Write down one success metric", "completed": false }
+      ]
+    },
+    {
+      "completedAt": null,
+      "content": "Use the approved scope to assemble a landing page and test the main journey.",
+      "description": "Use the approved scope to assemble a landing page and test the main journey.",
+      "items": [],
+      "x": 910,
+      "y": 600,
+      "category": "Workflow",
+      "icon": "fa-diagram-project",
+      "accentColor": "#e6ad4d",
+      "width": 322,
+      "height": 160,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 3,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "task-build-prototype",
+      "type": "task",
+      "title": "Build a clickable prototype"
+    },
+    {
+      "completedAt": null,
+      "content": "Check the event dashboard after launch and compare signups with the target.",
+      "description": "Check the event dashboard after launch and compare signups with the target.",
+      "items": [],
+      "x": 910,
+      "y": 850,
+      "category": "Workflow",
+      "icon": "fa-chart-line",
+      "accentColor": "#8b7bff",
+      "width": 296,
+      "height": 148,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 4,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "task-review-metrics",
+      "type": "task",
+      "title": "Review signup metrics"
+    },
+    {
+      "completedAt": null,
+      "content": "",
+      "description": "A resizable group for the brief, a web reference and an editable checklist. Try collapsing it from the group header.",
+      "items": [],
+      "x": 80,
+      "y": 130,
+      "category": "Group",
+      "icon": "fa-layer-group",
+      "accentColor": "#8b7bff",
+      "width": 720,
+      "height": 600,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 0,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "group-discovery-pack",
+      "type": "group",
+      "title": "Discovery pack"
+    },
+    {
+      "completedAt": null,
+      "content": "A lightweight launch workspace for small teams.\n\nPromise: turn one clear idea into a tested first release.\nSuccess signal: qualified signups, not page views.",
+      "description": "A lightweight launch workspace for small teams.\n\nPromise: turn one clear idea into a tested first release.\nSuccess signal: qualified signups, not page views.",
+      "items": [],
+      "x": 125,
+      "y": 220,
+      "category": "Ideation",
+      "icon": "fa-lightbulb",
+      "accentColor": "#e6ad4d",
+      "width": 286,
+      "height": 178,
+      "url": "",
+      "language": "javascript",
+      "pinned": true,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": "group-discovery-pack",
+      "status": "",
+      "zIndex": 5,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "note-product-promise",
+      "type": "note",
+      "title": "Product promise"
+    },
+    {
+      "completedAt": null,
+      "content": "",
+      "description": "Reference for keeping the small URL helper modular and easy to reuse.",
+      "items": [],
+      "x": 440,
+      "y": 220,
+      "category": "Reference",
+      "icon": "fa-globe",
+      "accentColor": "#45d7cf",
+      "width": 270,
+      "height": 156,
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": "group-discovery-pack",
+      "status": "",
+      "zIndex": 6,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "reference-module-guide",
+      "type": "reference",
+      "title": "JavaScript modules guide"
+    },
+    {
+      "completedAt": null,
+      "content": "",
+      "description": "A reorderable checklist with both completed and outstanding items.",
+      "items": [
+        {
+          "id": "todo-audience",
+          "text": "Confirm target audience",
+          "completed": true
+        },
+        {
+          "id": "todo-copy",
+          "text": "Approve landing-page copy",
+          "completed": true
+        },
+        {
+          "id": "todo-mobile",
+          "text": "Verify mobile layout",
+          "completed": false
+        },
+        {
+          "id": "todo-analytics",
+          "text": "Check signup event tracking",
+          "completed": false
+        },
+        {
+          "id": "todo-staging",
+          "text": "Publish the prototype to staging",
+          "completed": false
+        }
+      ],
+      "x": 125,
+      "y": 425,
+      "category": "Planning",
+      "icon": "fa-list-check",
+      "accentColor": "#54a7ff",
+      "width": 590,
+      "height": 246,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": "group-discovery-pack",
+      "status": "",
+      "zIndex": 7,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "todo-launch-checklist",
+      "type": "todo",
+      "title": "Launch readiness checklist"
+    },
+    {
+      "completedAt": null,
+      "content": "function buildCampaignUrl(baseUrl, campaign) {\n  const url = new URL(baseUrl);\n  for (const [key, value] of Object.entries(campaign)) {\n    if (value) url.searchParams.set(`utm_${key}`, value);\n  }\n  return url.toString();\n}\n\nconst launchUrl = buildCampaignUrl(\n  \"https://example.com/launch\",\n  { source: \"newsletter\", medium: \"email\", campaign: \"first-release\" }\n);\nconsole.log(launchUrl);",
+      "description": "Builds a tagged campaign link using the browser URL API.",
+      "items": [],
+      "x": 1330,
+      "y": 250,
+      "category": "Development",
+      "icon": "fa-code",
+      "accentColor": "#8b7bff",
+      "width": 390,
+      "height": 410,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 8,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "script-campaign-link-helper",
+      "type": "script",
+      "title": "Campaign URL helper"
+    },
+    {
+      "completedAt": null,
+      "content": "Compare qualified signups by channel after launch.",
+      "description": "A visual snapshot of signup sources. Switch between Pie, Bar, and Line in the inspector.",
+      "items": [],
+      "subtasks": [],
+      "chart": {
+        "type": "bar",
+        "data": [
+          { "label": "Newsletter", "value": 42 },
+          { "label": "Community", "value": 28 },
+          { "label": "Search", "value": 19 },
+          { "label": "Other", "value": 11 }
+        ]
+      },
+      "x": 1330,
+      "y": 700,
+      "category": "Analytics",
+      "icon": "fa-chart-pie",
+      "accentColor": "#45d7cf",
+      "width": 390,
+      "height": 250,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": { "inputs": [], "outputs": [] },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 9,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "chart-signups-by-channel",
+      "type": "chart",
+      "title": "Signups by channel"
+    }
+  ],
+  "edges": [
+    {
+      "kind": "depends",
+      "id": "edge-goal-scope",
+      "from": "task-goal-confirmed",
+      "to": "task-scope-release"
+    },
+    {
+      "kind": "depends",
+      "id": "edge-scope-prototype",
+      "from": "task-scope-release",
+      "to": "task-build-prototype"
+    },
+    {
+      "kind": "relates",
+      "id": "edge-note-scope",
+      "from": "note-product-promise",
+      "to": "task-scope-release"
+    },
+    {
+      "kind": "relates",
+      "id": "edge-reference-script",
+      "from": "reference-module-guide",
+      "to": "script-campaign-link-helper"
+    },
+    {
+      "kind": "relates",
+      "id": "edge-script-metrics",
+      "from": "script-campaign-link-helper",
+      "to": "task-review-metrics"
+    },
+    {
+      "kind": "relates",
+      "id": "edge-checklist-prototype",
+      "from": "todo-launch-checklist",
+      "to": "task-build-prototype"
+    },
+    {
+      "kind": "relates",
+      "id": "edge-signups-review",
+      "from": "chart-signups-by-channel",
+      "to": "task-review-metrics"
+    }
+  ]
+}

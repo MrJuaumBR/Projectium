@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Projectium">
+      <defs>
+            <linearGradient id="pj" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#7c6cff" />
+                  <stop offset="1" stop-color="#45d7cf" />
+            </linearGradient>
+            <!-- depends-edge arrowhead -->
+            <marker id="dep" viewBox="0 0 6 6" refX="5.5" refY="3"
+                  markerWidth="5" markerHeight="5" orient="auto"
+                  markerUnits="userSpaceOnUse">
+                  <path d="M0 0 L6 3 L0 6 z" fill="#fff" />
+            </marker>
+      </defs>
+      <rect width="64" height="64" rx="14" fill="url(#pj)" />
+
+      <!-- depends connectors: prerequisites -> dependent task -->
+      <path d="M 27 20 C 32 20, 32 29, 37 29"
+            fill="none" stroke="#fff" stroke-width="2.2"
+            stroke-linecap="round" opacity="0.9" />
+      <path d="M 27 44 C 32 44, 32 35, 37 35"
+            fill="none" stroke="#fff" stroke-width="2.2"
+            stroke-linecap="round" opacity="0.9" />
+
+      <!-- ── Todo List node (top-left) ───────────────────────── -->
+      <rect x="10" y="13" width="17" height="14" rx="3" fill="#fff" />
+      <path d="M 13 13 H 24 Q 27 13 27 16 V 17 H 10 V 16 Q 10 13 13 13 Z" fill="#EFA5A5" />
+      <!-- checklist: 1 done, 1 open -->
+      <path d="M 12.2 20 L 13 20.7 L 14.2 19.4"
+            fill="none" stroke="#EFA5A5" stroke-width="0.7"
+            stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="15.2" y="19.6" width="8.5" height="1" rx="0.5" fill="#c9c9d6" />
+      <rect x="12" y="22.6" width="1.8" height="1.8" rx="0.4"
+            fill="none" stroke="#c9c9d6" stroke-width="0.6" />
+      <rect x="15.2" y="23" width="6.5" height="1" rx="0.5" fill="#c9c9d6" />
+
+      <!-- ── Script node (bottom-left) ───────────────────────── -->
+      <rect x="10" y="37" width="17" height="14" rx="3" fill="#fff" />
+      <path d="M 13 37 H 24 Q 27 37 27 40 V 41 H 10 V 40 Q 10 37 13 37 Z" fill="#A8DBA8" />
+      <!-- syntax-highlighted lines -->
+      <rect x="12" y="43.2" width="4" height="1.1" rx="0.4" fill="#7c6cff" />
+      <rect x="16.5" y="43.2" width="3" height="1.1" rx="0.4" fill="#45d7cf" />
+      <rect x="12" y="45.4" width="9" height="1.1" rx="0.4" fill="#9BD6DE" />
+      <rect x="12" y="47.6" width="5.5" height="1.1" rx="0.4" fill="#EFA5A5" />
+
+      <!-- ── Task node (right) — target of both depends ──────── -->
+      <rect x="37" y="23" width="18" height="18" rx="3" fill="#fff" />
+      <path d="M 40 23 H 52 Q 55 23 55 26 V 27.5 H 37 V 26 Q 37 23 40 23 Z" fill="#9BD6DE" />
+      <!-- status ring + check = "doing" (prereqs complete, task not done) -->
+      <circle cx="46" cy="33.5" r="4" fill="none" stroke="#45d7cf" stroke-width="1.3" />
+      <path d="M 44 33.5 L 45.4 35 L 48.2 32"
+            fill="none" stroke="#45d7cf" stroke-width="1.2"
+            stroke-linecap="round" stroke-linejoin="round" />
+      <!-- pin indicator -->
+      <circle cx="52.2" cy="30" r="1" fill="#EFA5A5" />
+</svg>
