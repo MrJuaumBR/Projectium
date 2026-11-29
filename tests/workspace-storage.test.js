@@ -12,7 +12,7 @@ import {
   save,
   schedule,
   snapshot,
-} from "../workspace-storage.js";
+} from "../static/js/workspace-storage.js";
 
 // Keep this suite deterministic and independent of whether Node exposes the
 // browser BroadcastChannel implementation in the current version.

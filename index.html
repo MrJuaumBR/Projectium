@@ -4,12 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0d111c" />
+    <meta name="projectium-url" content="https://mrjuaumbr.github.io/Projectium/" />
     <meta
       name="description"
       content="Projectium — canvas local para tarefas, notas e dependências."
     />
-    <title>Projectium — visual workspace</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <title>Projectium - visual workspace</title>
+    <link rel="icon" type="image/svg+xml" href="static/assets/favicon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
     <link
@@ -19,11 +20,12 @@
       crossorigin="anonymous"
       referrerpolicy="no-referrer"
     />
-    <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="app-components.css" />
-    <link rel="stylesheet" href="themes.css" />
+    <link rel="stylesheet" href="static/css/style.css" />
+    <link rel="stylesheet" href="static/css/app-components.css" />
+    <link rel="stylesheet" href="static/css/themes.css" />
   </head>
   <body class="skin-default theme-dark palette-a">
+    <div id="loading-skeleton" class="loading-skeleton" role="status" aria-label="Loading Projectium"><div class="skeleton-top"></div><div class="skeleton-sidebar"><i></i><i></i><i></i><i></i></div><div class="skeleton-canvas"><i></i><i></i><i></i><i></i></div></div>
     <script>
       (() => {
         try {
@@ -71,7 +73,7 @@
     </section>
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true"><img src="favicon.svg" alt="" onerror="this.closest('.brand-mark').hidden=true" /></span>
+        <span class="brand-mark" aria-hidden="true"><img src="static/assets/favicon.svg" alt="" onerror="this.closest('.brand-mark').hidden=true" /></span>
         <div><strong>Projectium</strong><small>workspace local</small></div>
       </div>
       <div class="topbar-actions">
@@ -99,6 +101,9 @@
           aria-label="Open settings"
         >
           <i class="fa-solid fa-gear" aria-hidden="true"></i><span data-i18n="settings.openShort">Settings</span>
+        </button>
+        <button id="about-button" class="button ghost" type="button" aria-haspopup="dialog" aria-label="About Projectium" data-i18n-aria="about.open">
+          <i class="fa-solid fa-circle-info" aria-hidden="true"></i><span data-i18n="settings.about">About</span>
         </button>
         <button id="export-button" class="button ghost" type="button" aria-haspopup="dialog">
           <i class="fa-solid fa-file-export" aria-hidden="true"></i><span data-i18n="export.open">Export</span>
@@ -170,13 +175,25 @@
             <button class="add-button chart" data-add="chart" type="button">
               <i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span data-i18n="node.type.chart">Chart</span>
             </button>
+            <button class="add-button shortcut" data-add="shortcut" type="button">
+              <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span data-i18n="node.type.shortcut">Shortcut</span>
+            </button>
+            <button class="add-button media" data-add="media" type="button">
+              <i class="fa-solid fa-photo-film" aria-hidden="true"></i><span data-i18n="node.type.media">Media</span>
+            </button>
+            <button class="add-button contacts" data-add="contacts" type="button"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span data-i18n="node.type.contacts">Contacts</span></button>
+            <button class="add-button datetime" data-add="datetime" type="button"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><span data-i18n="node.type.datetime">Datetime</span></button>
           </div>
         </section>
         <section class="sidebar-section sidebar-help">
-          <div class="section-label"><span>Atalhos</span></div>
-          <p>Arraste o canvas vazio para mover a visualização</p>
-          <p><kbd>Ctrl/Cmd</kbd> + <kbd>Enter</kbd> conclui a tarefa</p>
-          <p>Duplo clique em um node abre o editor</p>
+          <div class="section-label"><span data-i18n="keyboard.section">Keyboard shortcuts</span></div>
+          <p data-i18n="keyboard.panCanvas">Drag the empty canvas to pan.</p>
+          <p><kbd>Ctrl/Cmd</kbd> + <kbd>Enter</kbd> <span data-i18n="keyboard.completeTask">completes a task</span></p>
+          <p><kbd>Ctrl/Cmd</kbd> + <kbd>Space</kbd> <span data-i18n="keyboard.commandPalette">opens commands</span></p>
+          <p><kbd>Ctrl/Cmd</kbd> + <kbd>Z</kbd> <span data-i18n="keyboard.undo">undoes the last change</span></p>
+          <p><kbd>Ctrl/Cmd</kbd> + <kbd>C/X/V</kbd> <span data-i18n="keyboard.clipboard">copies, cuts, or pastes selected nodes</span></p>
+          <p><kbd>Ctrl</kbd> + <kbd>U</kbd> <span data-i18n="keyboard.snap">toggles snap to grid</span></p>
+          <p data-i18n="keyboard.openEditor">Double-click a node to edit it.</p>
         </section>
       </aside>
       <section class="workspace" aria-label="Canvas do Projectium">
@@ -199,6 +216,9 @@
             </button>
             <button id="connect-button" class="button ghost" type="button">
               <i class="fa-solid fa-link" aria-hidden="true"></i> Conectar
+            </button>
+            <button id="snap-toggle" class="button ghost" type="button" aria-pressed="false" aria-label="Snap nodes to grid" data-i18n-aria="settings.snap">
+              <i class="fa-solid fa-magnet" aria-hidden="true"></i><span data-i18n="settings.snap">Snap</span>
             </button>
             <button id="layout-button" class="button ghost" type="button">
               <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Auto-layout
@@ -318,6 +338,14 @@
             <button type="button" data-context-action="add-chart" role="menuitem">
               <i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span data-i18n="menu.addChart">Add Chart</span>
             </button>
+            <button type="button" data-context-action="add-shortcut" role="menuitem">
+              <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span data-i18n="menu.addShortcut">Add Shortcut</span>
+            </button>
+            <button type="button" data-context-action="add-media" role="menuitem">
+              <i class="fa-solid fa-photo-film" aria-hidden="true"></i><span data-i18n="menu.addMedia">Add Media</span>
+            </button>
+            <button type="button" data-context-action="add-contacts" role="menuitem"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span data-i18n="menu.addContacts">Add Contacts</span></button>
+            <button type="button" data-context-action="add-datetime" role="menuitem"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><span data-i18n="menu.addDatetime">Add Datetime</span></button>
             <button
               type="button"
               data-context-action="add-group"
@@ -428,6 +456,32 @@
             <label for="node-url" data-i18n="node.referenceUrl">URL da referência</label>
             <input id="node-url" type="url" placeholder="https://example.com" autocomplete="url" />
           </div>
+          <section id="contacts-options" class="node-extra-options" hidden aria-labelledby="contacts-options-title">
+            <h3 id="contacts-options-title" data-i18n="contacts.title">Contacts</h3>
+            <div id="contacts-editor" class="todo-editor-list"></div>
+            <button id="contact-add" class="button ghost" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i><span data-i18n="contacts.add">Add contact</span></button>
+          </section>
+          <section id="datetime-options" class="node-extra-options" hidden aria-labelledby="datetime-options-title">
+            <h3 id="datetime-options-title" data-i18n="datetime.title">Date and time</h3>
+            <label for="datetime-source" data-i18n="datetime.source">Time source</label>
+            <div class="select-wrap"><select id="datetime-source"><option value="current" data-i18n="datetime.current">Use current date and time</option><option value="custom" data-i18n="datetime.custom">Choose a date and time</option></select></div>
+            <label for="datetime-value" data-i18n="datetime.value">Chosen date and time</label>
+            <input id="datetime-value" type="datetime-local" />
+            <label for="datetime-format" data-i18n="datetime.dateFormat">Date format</label>
+            <div class="select-wrap"><select id="datetime-format"><option value="locale" data-i18n="datetime.locale">Browser locale</option><option value="mdy" data-i18n="datetime.mdy">Month / day / year</option><option value="dmy" data-i18n="datetime.dmy">Day / month / year</option><option value="ymd" data-i18n="datetime.ymd">Year / month / day</option><option value="iso" data-i18n="datetime.iso">ISO 8601</option></select></div>
+            <label class="settings-check-row"><input id="datetime-show-date" type="checkbox"><span data-i18n="datetime.showDate">Show date</span></label>
+            <label class="settings-check-row"><input id="datetime-show-time" type="checkbox"><span data-i18n="datetime.showTime">Show time</span></label>
+            <label for="datetime-time-format" data-i18n="datetime.timeFormat">Clock format</label>
+            <div class="select-wrap"><select id="datetime-time-format"><option value="24" data-i18n="datetime.24h">24-hour</option><option value="12" data-i18n="datetime.12h">12-hour</option></select></div>
+          </section>
+          <section id="media-options" class="media-options" hidden aria-labelledby="media-options-title">
+            <h3 id="media-options-title" data-i18n="media.optionsTitle">Media source</h3>
+            <label for="media-kind" data-i18n="media.kind">Media type</label>
+            <div class="select-wrap"><select id="media-kind"><option value="image" data-i18n="media.image">Image</option><option value="video" data-i18n="media.video">Video</option><option value="audio" data-i18n="media.audio">Audio</option><option value="link" data-i18n="media.link">Link preview</option><option value="embed" data-i18n="media.embed">Video / web embed</option></select></div>
+            <label for="media-url" data-i18n="media.url">Media URL</label>
+            <input id="media-url" type="url" placeholder="https://example.com/image.jpg" autocomplete="url" />
+            <p class="field-hint" data-i18n="media.hint">Use a direct HTTP or HTTPS URL. Media is not uploaded to Projectium.</p>
+          </section>
           <div id="script-options" hidden>
             <label for="script-language" data-i18n="node.scriptLanguage">Linguagem</label>
             <div class="select-wrap">
@@ -443,6 +497,9 @@
               <option value="objective-c">Objective-C</option>
               <option value="lua">Lua</option>
               <option value="luau">Luau</option>
+              <option value="markdown">Markdown</option>
+              <option value="json">JSON</option>
+              <option value="yaml">YAML</option>
             </select>
             </div>
           </div>
@@ -496,6 +553,15 @@
             <label class="check-row"><input id="node-collapsed" type="checkbox" /><span data-i18n="node.groupCollapsed">Grupo recolhido</span></label>
             <button id="group-layout-button" class="button ghost group-layout-button" type="button"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span data-i18n="layout.group">Auto-layout contents</span></button>
           </div>
+          <section id="shortcut-options" class="shortcut-options" hidden aria-labelledby="shortcut-targets-label">
+            <label id="shortcut-targets-label" for="shortcut-targets" data-i18n="shortcut.targets">Nodes vinculados</label>
+            <div id="shortcut-target-list" class="todo-items-editor shortcut-target-list-editor"></div>
+            <div class="shortcut-target-add">
+              <div class="select-wrap"><select id="shortcut-targets" aria-describedby="shortcut-hint"></select></div>
+              <button id="shortcut-target-add" class="button ghost" type="button" aria-label="Add linked node" data-i18n-aria="shortcut.addTarget"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+            </div>
+            <p id="shortcut-hint" class="field-hint" data-i18n="shortcut.hint">Escolha um ou mais nodes para abrir por este atalho.</p>
+          </section>
           <label class="check-row pin-row"><input id="node-pinned" type="checkbox" /><span data-i18n="node.pin">Fixar este node</span></label>
           <fieldset class="node-style-fieldset">
             <legend data-i18n="node.colorLabel">Cor do node</legend>
@@ -505,6 +571,11 @@
             <legend data-i18n="node.iconLabel">Ícone do node</legend>
             <div id="node-icon-options" class="node-icon-options" role="group" aria-label="Escolher ícone do node"></div>
           </fieldset>
+          <div class="shortcut-id-field">
+            <label for="node-shortcut-id" data-i18n="shortcut.id">ID de referência / âncora</label>
+            <input id="node-shortcut-id" maxlength="80" placeholder="my-node-1" pattern="[A-Za-z0-9_-]*" aria-describedby="shortcut-id-hint" />
+            <p id="shortcut-id-hint" class="field-hint" data-i18n="shortcut.idHint">Use na URL como #my-node-1. Deixe vazio para usar o ID interno.</p>
+          </div>
           <div class="inspector-meta">
             <span id="node-status" class="status-pill">unlocked</span
             ><span id="node-position">x 0 · y 0</span>
@@ -643,6 +714,7 @@
               <option value="none">None</option>
             </select>
           </label>
+          <label class="settings-check-row"><input id="snap-setting" type="checkbox" /><span data-i18n="settings.snapDescription">Snap dragged nodes to the canvas grid (20 px).</span></label>
           <label>
             <span data-i18n="settings.zoomMax">Maximum zoom</span>
             <input id="zoom-limit-setting" type="number" min="1" max="3" step="0.1" value="1.8" />
@@ -673,6 +745,24 @@
         </div>
       </form>
     </dialog>
+    <dialog id="about-dialog" class="modal about-dialog" aria-labelledby="about-title">
+      <div class="about-dialog-body">
+        <div class="modal-header"><div><span class="eyebrow">PROJECTIUM</span><h2 id="about-title" data-i18n="about.title">About Projectium</h2></div><button class="icon-button" type="button" id="about-close" aria-label="Close About" data-i18n-aria="about.close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+        <div class="about-tabs" role="tablist" aria-label="About Projectium">
+          <button type="button" role="tab" aria-selected="true" aria-controls="about-panel-main" data-about-tab="main" data-i18n="about.tab.main">Overview</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="about-panel-privacy" data-about-tab="privacy" data-i18n="about.tab.privacy">Privacy</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="about-panel-credits" data-about-tab="credits" data-i18n="about.tab.credits">Credits</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="about-panel-contact" data-about-tab="contact" data-i18n="about.tab.contact">Contact</button>
+        </div>
+        <section id="about-panel-main" class="about-panel" role="tabpanel">
+          <p data-i18n="about.description">A local-first visual workspace.</p><p data-i18n="about.overview">Plan tasks, connect dependencies, collect references and organize ideas on a canvas. Projects are saved in this browser; export JSON backups to keep separate copies.</p><dl class="about-details"><div><dt data-i18n="about.versionLabel">Version</dt><dd>2.0</dd></div><div><dt data-i18n="about.storageLabel">Storage</dt><dd data-i18n="about.storage">Saved in this browser.</dd></div><div><dt data-i18n="about.licenseLabel">License</dt><dd>MIT</dd></div></dl>
+        </section>
+        <section id="about-panel-privacy" class="about-panel" role="tabpanel" hidden><h3 data-i18n="about.privacyTitle">Privacy terms</h3><p data-i18n="about.privacy">Projectium does not collect or transmit your workspace. Data is stored locally in your browser. External embeds and links connect directly to their providers; those services may receive standard connection data. Clear browser data or device loss can remove local projects, so export backups.</p></section>
+        <section id="about-panel-credits" class="about-panel" role="tabpanel" hidden><h3 data-i18n="about.creditsTitle">Credits</h3><p data-i18n="about.credits">Created by mrjuaumbr. Projectium is inspired by visual planning canvases and dependency maps. Icons are provided by Font Awesome Free 6.4.2 (CC BY 4.0 / SIL OFL / MIT, as applicable). Project code is MIT licensed.</p><a href="https://github.com/mrjuaumbr/Projectium" target="_blank" rel="noopener noreferrer">GitHub — mrjuaumbr/Projectium</a></section>
+        <section id="about-panel-contact" class="about-panel" role="tabpanel" hidden><h3 data-i18n="about.contactTitle">Author contact</h3><p data-i18n="about.contact">Find the author's contact links on the official website.</p><a href="https://mrjuaumbr.github.io#contacts" target="_blank" rel="noopener noreferrer">mrjuaumbr.github.io#contacts</a></section>
+        <div class="modal-actions"><button id="about-done" class="button primary" type="button" data-i18n="workspace.done">Done</button></div>
+      </div>
+    </dialog>
     <dialog id="export-dialog" class="modal export-dialog" aria-labelledby="export-dialog-title">
       <div class="export-dialog-body">
         <div class="modal-header">
@@ -691,7 +781,8 @@
         </div>
         <section id="export-panel-json" class="export-panel" role="tabpanel" aria-labelledby="export-tab-json">
           <p data-i18n="export.jsonDescription">Download the editable Projectium workspace file.</p>
-          <div class="modal-actions"><button id="export-json-button" class="button primary" type="button" data-i18n="export.jsonDownload">Download project JSON</button></div>
+          <div class="modal-actions"><button id="export-json-button" class="button primary" type="button" data-i18n="export.jsonDownload">Download project JSON</button><button id="export-html-button" class="button ghost" type="button" data-i18n="export.launcherDownload">Download self-opening HTML</button></div>
+          <p class="field-hint" data-i18n="export.launcherHint">The HTML file contains this project and opens it in the published Projectium website.</p>
         </section>
         <section id="export-panel-image" class="export-panel" role="tabpanel" aria-labelledby="export-tab-image" hidden>
           <fieldset class="export-filter-options">
@@ -761,6 +852,6 @@
         });
       }
     </script>
-    <script src="app.js" type="module"></script>
+    <script src="static/js/app.js?v=projectium-v2" type="module"></script>
   </body>
 </html>

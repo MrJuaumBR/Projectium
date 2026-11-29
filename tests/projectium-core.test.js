@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const core = require("../projectium-core.js");
+const core = require("../static/js/projectium-core.js");
 
 function documentWith(nodes = [], edges = []) {
   return { format: "projectium", version: 1, nodes, edges };
@@ -22,6 +22,45 @@ test("validates Projectium v1 envelope, IDs, node types, and edge endpoints", ()
   assert.match(core.validateDocument(documentWith([node("a")], [
     { id: "edge", from: "a", to: "missing", kind: "relates" },
   ])).message, /órfã/);
+});
+
+test("validates and normalizes Contacts and Datetime node options", () => {
+  const doc = documentWith([
+    node("contacts", "contacts", { contactEntries: [{ service: "GitHub", label: "Source", url: "https://github.com/example/repo" }] }),
+    node("clock", "datetime", { dateFormat: "dmy", datetimeMode: "custom", datetimeValue: "2026-12-31T18:45", showDate: false, showTime: true, timeFormat: "12" }),
+    node("clock-invalid-display", "datetime", { showDate: false, showTime: false }),
+  ]);
+  assert.deepEqual(core.validateDocument(doc), { ok: true });
+  const normalized = core.normalizeDocument(doc);
+  assert.equal(normalized.nodes[0].contactEntries[0].service, "GitHub");
+  assert.equal(normalized.nodes[0].contactEntries[0].url, "https://github.com/example/repo");
+  assert.equal(normalized.nodes[1].dateFormat, "dmy");
+  assert.equal(normalized.nodes[1].datetimeMode, "custom");
+  assert.equal(normalized.nodes[1].datetimeValue, "2026-12-31T18:45");
+  assert.equal(normalized.nodes[1].showDate, false);
+  assert.equal(normalized.nodes[1].showTime, true);
+  assert.equal(normalized.nodes[1].timeFormat, "12");
+  assert.equal(normalized.nodes[2].showDate || normalized.nodes[2].showTime, true);
+  assert.deepEqual(core.normalizeDocument(documentWith([node("empty", "contacts")])).nodes[0].contactEntries, []);
+});
+
+test("rejects malformed Contacts entries", () => {
+  const invalid = documentWith([node("contacts", "contacts", { contactEntries: [{ service: "GitHub", url: 42 }] })]);
+  assert.equal(core.validateDocument(invalid).ok, false);
+});
+
+test("validates and normalizes Media nodes with persistent source metadata", () => {
+  const media = node("media-1", "media", {
+    mediaKind: "video",
+    mediaUrl: "https://example.com/demo.mp4",
+  });
+  assert.deepEqual(core.validateDocument(documentWith([media])), { ok: true });
+  const normalized = core.normalizeDocument(documentWith([media])).nodes[0];
+  assert.equal(normalized.width, 280);
+  assert.equal(normalized.height, 220);
+  assert.equal(normalized.mediaKind, "video");
+  assert.equal(normalized.mediaUrl, "https://example.com/demo.mp4");
+  assert.match(core.validateDocument(documentWith([node("bad", "unknown")])).message, /Tipo de node inválido/);
 });
 
 test("normalizes without mutating legacy flat and one-level Todo checklist data", () => {
@@ -210,6 +249,148 @@ test("auto-layout honors dimensions, bounds, dependencies, and non-overlap", () 
   for (let i = 0; i < result.nodes.length; i += 1) {
     for (let j = i + 1; j < result.nodes.length; j += 1) {
       const a = result.nodes[i], b = result.nodes[j];
+      const as = core.effectiveSize(a), bs = core.effectiveSize(b);
+      const overlaps = a.x < b.x + bs.width && a.x + as.width > b.x && a.y < b.y + bs.height && a.y + as.height > b.y;
+      assert.equal(overlaps, false, `${a.id} and ${b.id} should not overlap`);
+    }
+  }
+});
+
+
+test("validates Shortcut IDs and targets and normalizes navigation defaults", () => {
+  const source = documentWith([
+    node("target"),
+    node("jump", "shortcut", { shortcutId: "planning-start", shortcutTargets: ["target"] }),
+  ]);
+  assert.deepEqual(core.validateDocument(source), { ok: true });
+  assert.equal(core.validateDocument(documentWith([
+    node("a", "shortcut", { shortcutId: "same" }),
+    node("b", "shortcut", { shortcutId: "same" }),
+  ])).ok, false);
+  assert.match(core.validateDocument(documentWith([
+    node("jump", "shortcut", { shortcutTargets: ["missing"] }),
+  ])).message, /inexistente/);
+  const normalized = core.normalizeDocument(source);
+  assert.deepEqual(normalized.nodes[1].shortcutTargets, ["target"]);
+  assert.equal(normalized.nodes[1].category, "Navigation");
+  assert.equal(normalized.nodes[1].shortcutId, "planning-start");
+});
+
+test("bundles identical visible directed endpoints while preserving edge IDs and kinds", () => {
+  const nodes = [
+    node("group", "group", { x: 0, y: 0, collapsed: true }),
+    node("child-a", "task", { parentGroupId: "group" }),
+    node("child-b", "task", { parentGroupId: "group" }),
+    node("outside"),
+  ];
+  const edges = [
+    { id: "e1", from: "child-a", to: "outside", kind: "depends" },
+    { id: "e2", from: "child-b", to: "outside", kind: "depends" },
+    { id: "e3", from: "outside", to: "child-a", kind: "depends" },
+    { id: "e4", from: "child-a", to: "outside", kind: "relates" },
+    { id: "internal", from: "child-a", to: "child-b", kind: "relates" },
+  ];
+  const bundles = core.bundleVisibleEdges(edges, nodes);
+  assert.equal(bundles.length, 3);
+  assert.deepEqual(bundles.find((bundle) => bundle.kind === "depends" && bundle.from.id === "group").edgeIds, ["e1", "e2"]);
+  assert.ok(bundles.some((bundle) => bundle.from.id === "outside" && bundle.to.id === "group" && bundle.edgeIds[0] === "e3"));
+  assert.ok(bundles.some((bundle) => bundle.kind === "relates" && bundle.edgeIds[0] === "e4"));
+  assert.ok(!bundles.some((bundle) => bundle.edgeIds.includes("internal")));
+  assert.equal(edges.length, 5, "visual bundling must not mutate or delete document edges");
+});
+
+test("culls nodes by world-space viewport bounds and honors overscan and collapsed port height", () => {
+  const visible = node("visible", "task", { x: 100, y: 100 });
+  const outside = node("outside", "note", { x: 1000, y: 1000 });
+  const collapsed = node("collapsed", "group", { x: 1000, y: 100, collapsed: true, connectionPortHeight: 180 });
+  const bounds = { left: 0, top: 0, right: 500, bottom: 400 };
+  assert.equal(core.nodeIntersectsViewport(visible, bounds), true);
+  assert.equal(core.nodeIntersectsViewport(outside, bounds), false);
+  assert.equal(core.nodeIntersectsViewport(outside, bounds, 600), true, "overscan padding can keep nearby nodes mounted");
+  assert.equal(core.nodeIntersectsViewport(collapsed, { left: 1000, top: 250, right: 1200, bottom: 300 }), true);
+});
+
+test("allocates ordered side-specific ports and expands a node to preserve minimum spacing", () => {
+  const target = node("target", "task", { x: 600, y: 100, width: 194, height: 112 });
+  const sources = [250, 0, 200, 50].map((y, index) => node(`source-${index}`, "task", { x: 100, y }));
+  const nodes = [...sources, target];
+  const edges = sources.map((source, index) => ({ id: `edge-${index}`, from: source.id, to: target.id, kind: "depends" }));
+  const bundles = core.bundleVisibleEdges(edges, nodes);
+  const layout = core.layoutConnectionPorts(bundles, nodes);
+  const targetYs = bundles.map((bundle, index) => ({ otherY: bundle.from.y, portY: layout.ports[index].to.y }))
+    .sort((a, b) => a.otherY - b.otherY).map((entry) => entry.portY);
+  assert.deepEqual(targetYs, [...targetYs].sort((a, b) => a - b), "target ports follow neighboring-node vertical order");
+  assert.ok(targetYs.slice(1).every((y, index) => y - targetYs[index] >= 24 - 0.01));
+  assert.equal(layout.sizes.target.height, 156, "four routes require a taller target node");
+  assert.ok(layout.ports.every((ports) => ports.from.side === "right" && ports.to.side === "left"));
+
+  const collapsedGroup = node("group", "group", { x: 600, y: 300, collapsed: true });
+  const groupedNodes = [...sources, collapsedGroup];
+  const groupedEdges = sources.map((source, index) => ({ id: `group-edge-${index}`, from: source.id, to: collapsedGroup.id, kind: "relates" }));
+  const groupedBundles = core.bundleVisibleEdges(groupedEdges, groupedNodes);
+  const groupedLayout = core.layoutConnectionPorts(groupedBundles, groupedNodes);
+  assert.ok(groupedLayout.sizes.group.connectionPortHeight > 48, "collapsed groups can grow their header to fit distinct ports");
+});
+
+test("honors side-specific custom ports in free, orthogonal, and obstacle-avoiding routes", () => {
+  const from = node("from", "task", { x: 0, y: 0, width: 194, height: 112 });
+  const to = node("to", "note", { x: 500, y: 0, width: 194, height: 112 });
+  const startPort = { x: 194, y: 30, side: "right" };
+  const endPort = { x: 500, y: 80, side: "left" };
+  for (const curve of ["free", "orthogonal"]) {
+    const route = core.routeConnection(from, to, { curve, startPort, endPort });
+    assert.deepEqual(route.start, { x: startPort.x, y: startPort.y });
+    assert.deepEqual(route.end, { x: endPort.x, y: endPort.y });
+  }
+  const obstacle = node("obstacle", "chart", { x: 240, y: 10, width: 110, height: 90 });
+  const routed = core.routeConnection(from, to, { curve: "orthogonal", startPort, endPort, obstacles: [obstacle] });
+  assert.deepEqual(routed.start, { x: startPort.x, y: startPort.y });
+  assert.deepEqual(routed.end, { x: endPort.x, y: endPort.y });
+  assert.ok(routed.path.includes("M 194 30"));
+});
+
+test("auto-layout keeps dependency cycles in a stable layer and does not mutate input", () => {
+  const nodes = [node("a"), node("b"), node("c")];
+  const edges = [
+    { id: "ab", from: "a", to: "b", kind: "depends" },
+    { id: "ba", from: "b", to: "a", kind: "depends" },
+    { id: "bc", from: "b", to: "c", kind: "depends" },
+  ];
+  const layout = core.autoLayout(nodes, edges);
+  assert.notEqual(layout.positions.a.x, layout.positions.c.x);
+  assert.equal(layout.positions.a.x, layout.positions.b.x);
+  assert.ok(layout.positions.c.x > layout.positions.b.x);
+  assert.deepEqual(nodes.map(({ x, y }) => ({ x, y })), [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]);
+  assert.ok(layout.bounds.width > 0 && layout.bounds.height > 0);
+});
+
+test("barycentric auto-layout reduces crossings between dependency layers", () => {
+  const nodes = [node("a"), node("b"), node("c"), node("d")];
+  const edges = [
+    { id: "ad", from: "a", to: "d", kind: "depends" },
+    { id: "bc", from: "b", to: "c", kind: "depends" },
+  ];
+  const layout = core.autoLayout(nodes, edges);
+  const beforeCrossings = 1;
+  const sourceOrder = layout.positions.a.y < layout.positions.b.y ? ["a", "b"] : ["b", "a"];
+  const targetOrder = layout.positions.c.y < layout.positions.d.y ? ["c", "d"] : ["d", "c"];
+  const edgeOrder = edges.map((edge) => [sourceOrder.indexOf(edge.from), targetOrder.indexOf(edge.to)]);
+  const afterCrossings = edgeOrder[0][0] < edgeOrder[1][0] && edgeOrder[0][1] > edgeOrder[1][1] ? 1
+    : edgeOrder[0][0] > edgeOrder[1][0] && edgeOrder[0][1] < edgeOrder[1][1] ? 1 : 0;
+  assert.equal(beforeCrossings, 1);
+  assert.equal(afterCrossings, 0);
+});
+
+
+test("auto-layout packs unconnected nodes into a compact two-dimensional grid", () => {
+  const nodes = Array.from({ length: 5 }, (_, index) => node(`free-${index}`));
+  const layout = core.autoLayout(nodes, []);
+  const columns = new Set(layout.nodes.map((item) => item.x));
+  assert.ok(columns.size > 1, "unconnected nodes should not all occupy one vertical stack");
+  assert.ok(layout.bounds.height < 5 * 112 + 4 * 48, "grid packing should reduce total height");
+  for (let i = 0; i < layout.nodes.length; i += 1) {
+    for (let j = i + 1; j < layout.nodes.length; j += 1) {
+      const a = layout.nodes[i], b = layout.nodes[j];
       const as = core.effectiveSize(a), bs = core.effectiveSize(b);
       const overlaps = a.x < b.x + bs.width && a.x + as.width > b.x && a.y < b.y + bs.height && a.y + as.height > b.y;
       assert.equal(overlaps, false, `${a.id} and ${b.id} should not overlap`);

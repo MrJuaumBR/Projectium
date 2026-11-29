@@ -31,8 +31,9 @@ try {
   const STORAGE_KEY = "projectium:document:v1";
   const WELCOME_DISMISSED_KEY = "projectium:welcome-dismissed:v1";
   const PANEL_PREFERENCES_KEY = "projectium:panels:v1";
+  const SCRIPT_LANGUAGE_KEY = "projectium:script-language:v1";
   const AUTOSAVE_MS = 2000;
-  const NODE_TYPES = ["task", "note", "group", "reference", "script", "todo", "chart"];
+  const NODE_TYPES = ["task", "note", "group", "reference", "script", "todo", "chart", "shortcut", "media", "contacts", "datetime"];
   const NODE_ICON_CHOICES = [
     { icon: "fa-diagram-project", label: "Project" },
     { icon: "fa-layer-group", label: "Group" },
@@ -47,6 +48,7 @@ try {
     { icon: "fa-terminal", label: "Terminal" },
     { icon: "fa-list-check", label: "Checklist" },
     { icon: "fa-chart-pie", label: "Chart" },
+    { icon: "fa-photo-film", label: "Media" },
   ];
   const NODE_COLOR_CHOICES = [
     { key: "default", value: "" },
@@ -62,12 +64,14 @@ try {
     ["html", "HTML"], ["javascript", "JavaScript"], ["css", "CSS"],
     ["python", "Python"], ["rust", "Rust"], ["c", "C"],
     ["cpp", "C++"], ["csharp", "C#"], ["objective-c", "Objective-C"],
-    ["lua", "Lua"], ["luau", "Luau"],
+    ["lua", "Lua"], ["luau", "Luau"], ["markdown", "Markdown"], ["json", "JSON"], ["yaml", "YAML"],
   ];
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [
     ...root.querySelectorAll(selector),
   ];
+  const shortcutIdInput = $("#node-shortcut-id");
+  if (shortcutIdInput) shortcutIdInput.setAttribute("pattern", "[A-Za-z0-9_\\-]*");
   const uid = (prefix) =>
     `${prefix}_${crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`}`;
   const now = () => new Date().toISOString();
@@ -165,10 +169,14 @@ try {
   let undoStack = [];
   function readLocalePreference() {
     try {
-      return localStorage.getItem("projectium:language") || "en";
+      return localStorage.getItem("projectium:language") || "";
     } catch {
-      return "en";
+      return "";
     }
+  }
+  function defaultLocale() {
+    const preferred = [...(navigator.languages || []), navigator.language || ""];
+    return preferred.some((value) => /^pt(?:-|$)/i.test(value)) ? "pt-BR" : "en";
   }
   function persistLocalePreference(value) {
     try {
@@ -177,6 +185,19 @@ try {
       // The selected language still applies for the current page session.
     }
   }
+  function readScriptLanguagePreference() {
+    try {
+      const value = localStorage.getItem(SCRIPT_LANGUAGE_KEY);
+      return SCRIPT_LANGUAGES.some(([id]) => id === value) ? value : "javascript";
+    } catch {
+      return "javascript";
+    }
+  }
+  function persistScriptLanguagePreference(value) {
+    if (!SCRIPT_LANGUAGES.some(([id]) => id === value)) return;
+    try { localStorage.setItem(SCRIPT_LANGUAGE_KEY, value); } catch { /* The node still retains its language for this session. */ }
+  }
+  let lastScriptLanguage = readScriptLanguagePreference();
   function readPanelPreferences() {
     try {
       const stored = JSON.parse(localStorage.getItem(PANEL_PREFERENCES_KEY) || "null");
@@ -197,8 +218,9 @@ try {
   }
   let panelPreferences = readPanelPreferences();
   const storedLocale = readLocalePreference();
-  let locale = ["en", "pt-BR"].includes(storedLocale) ? storedLocale : "en";
+  let locale = ["en", "pt-BR"].includes(storedLocale) ? storedLocale : defaultLocale();
   let translations = {};
+  const mediaPreviewCache = new Map();
 
   const canvas = $("#canvas");
   const transform = $("#canvas-transform");
@@ -211,6 +233,8 @@ try {
       applyLocale();
       applyPanelPreferences();
       render();
+      if (selectedId) updateInspector();
+      $("#loading-skeleton")?.remove();
       if (!workspaceSelected) {
         if (!riskAcknowledged()) { $("#storage-risk-copy").hidden = false; $("#storage-risk-ack-row").hidden = false; }
         else { $("#storage-risk-copy").hidden = true; $("#storage-risk-ack-row").hidden = true; }
@@ -221,11 +245,24 @@ try {
     } catch (error) {
       translations = {};
       render();
+      $("#loading-skeleton")?.remove();
       if (!workspaceSelected) $("#workspace-dialog").showModal();
     }
   }
+  const DATETIME_TRANSLATION_FALLBACKS = {
+    en: {
+      "datetime.title": "Date and time", "datetime.source": "Time source", "datetime.current": "Use current date and time", "datetime.custom": "Choose a date and time", "datetime.value": "Chosen date and time", "datetime.dateFormat": "Date format", "datetime.locale": "Browser locale", "datetime.mdy": "Month / day / year", "datetime.dmy": "Day / month / year", "datetime.ymd": "Year / month / day", "datetime.iso": "ISO 8601", "datetime.showDate": "Show date", "datetime.showTime": "Show time", "datetime.timeFormat": "Clock format", "datetime.24h": "24-hour", "datetime.12h": "12-hour",
+      "shortcut.targets": "Linked nodes", "shortcut.selectTarget": "Select a destination…", "shortcut.addTarget": "Add destination", "shortcut.removeTarget": "Remove destination", "shortcut.hint": "Choose one or more nodes to open from this shortcut.", "shortcut.id": "Reference / anchor ID", "shortcut.idHint": "Use it in the URL as #my-node-1. Leave empty to use the internal ID.",
+    },
+    "pt-BR": {
+      "datetime.title": "Data e hora", "datetime.source": "Origem da data e hora", "datetime.current": "Usar data e hora atuais", "datetime.custom": "Escolher data e hora", "datetime.value": "Data e hora escolhidas", "datetime.dateFormat": "Formato da data", "datetime.locale": "Idioma do navegador", "datetime.mdy": "Mês / dia / ano", "datetime.dmy": "Dia / mês / ano", "datetime.ymd": "Ano / mês / dia", "datetime.iso": "ISO 8601", "datetime.showDate": "Mostrar data", "datetime.showTime": "Mostrar horário", "datetime.timeFormat": "Formato do relógio", "datetime.24h": "24 horas", "datetime.12h": "12 horas",
+      "shortcut.targets": "Nodes vinculados", "shortcut.selectTarget": "Selecione um destino…", "shortcut.addTarget": "Adicionar destino", "shortcut.removeTarget": "Remover destino", "shortcut.hint": "Escolha um ou mais nodes para abrir por este atalho.", "shortcut.id": "ID de referência / âncora", "shortcut.idHint": "Use na URL como #my-node-1. Deixe vazio para usar o ID interno.",
+    },
+  };
   function t(key) {
-    return translations[key] || key;
+    const translated = translations[key];
+    if (translated && translated !== key) return translated;
+    return DATETIME_TRANSLATION_FALLBACKS[locale]?.[key] || translated || key;
   }
   function applyLocale() {
     document.documentElement.lang = locale === "pt-BR" ? "pt-BR" : "en";
@@ -238,6 +275,7 @@ try {
     $("#command-search").placeholder = t("palette.placeholder");
     $("#language-select").value = locale;
     $("#settings-language").value = locale;
+    updateSnapToggle();
   }
   const edgeGroup = $("#edge-group");
 
@@ -281,6 +319,7 @@ try {
       items: [],
       subtasks: [],
       chart: { type: "bar", data: [] },
+      shortcutTargets: [],
       x: 120,
       y: 120,
       category: categoryForType(node.type),
@@ -289,6 +328,8 @@ try {
       width: 194,
       height: 112,
       url: "",
+      mediaUrl: "",
+      mediaKind: "image",
       language: "javascript",
       pinned: false,
       collapsed: false,
@@ -311,6 +352,13 @@ try {
           }))
           : [],
       },
+      shortcutId: String(node.shortcutId || ""),
+      shortcutTargets: Array.isArray(node.shortcutTargets) ? [...new Set(node.shortcutTargets.filter((id) => typeof id === "string" && value.nodes.some((target) => target.id === id)))] : [],
+      contactEntries: Array.isArray(node.contactEntries) ? node.contactEntries.filter((item) => item && typeof item.service === "string" && typeof item.url === "string").map((item) => ({ service: item.service, url: item.url })) : [],
+      dateFormat: ["locale", "mdy", "dmy", "ymd", "iso"].includes(node.dateFormat) ? node.dateFormat : "locale",
+      datetimeMode: node.datetimeMode === "custom" ? "custom" : "current",
+      datetimeValue: typeof node.datetimeValue === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(node.datetimeValue) ? node.datetimeValue : "",
+      showDate: node.showDate !== false || node.showTime === false, showTime: node.showTime !== false || node.showDate === false, timeFormat: node.timeFormat === "12" ? "12" : "24",
     }));
     value.edges = value.edges.map((edge) => ({ kind: "relates", ...edge }));
     return value;
@@ -328,8 +376,14 @@ try {
             : type === "todo"
               ? "Planning"
               : type === "chart"
-                ? "Analytics"
-                : "Ideation";
+              ? "Analytics"
+              : type === "shortcut"
+                ? "Navigation"
+                : type === "media"
+                  ? "Media"
+                  : type === "contacts" ? "Contacts"
+        : type === "datetime" ? "Datetime"
+              : "Ideation";
   }
   function iconForType(type) {
     return type === "task"
@@ -344,6 +398,12 @@ try {
             ? "fa-list-check"
             : type === "chart"
               ? "fa-chart-pie"
+              : type === "shortcut"
+                ? "fa-arrow-up-right-from-square"
+                : type === "media"
+                  ? "fa-photo-film"
+                  : type === "contacts" ? "fa-address-book"
+                    : type === "datetime" ? "fa-calendar-days"
               : "fa-lightbulb";
   }
 
@@ -366,6 +426,14 @@ try {
 
   function highlightScript(source, language = "javascript") {
     const lang = language === "luau" ? "lua" : language;
+    if (lang === "markdown") {
+      return String(source).split("\n").map((line) => {
+        const escaped = escapeHtml(line);
+        if (/^\s{0,3}#{1,6}\s/.test(line)) return `<span class="syntax-tag">${escaped}</span>`;
+        if (/^\s{0,3}(?:>|[-*+]\s|\d+\.\s|```|~~~|---\s*$)/.test(line)) return `<span class="syntax-keyword">${escaped}</span>`;
+        return escaped.replace(/(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\[[^\]]+\]\([^)]*\)|\*[^*]+\*)/g, (token) => `<span class="syntax-string">${token}</span>`);
+      }).join("\n");
+    }
     const keywordSets = {
       html: "DOCTYPE html head body title meta link script style div span main section article header footer form input button a img ul li h1 h2 h3 p",
       javascript: "async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new of return static super switch this throw try typeof var void while with yield true false null undefined",
@@ -377,11 +445,17 @@ try {
       csharp: "abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while",
       "objective-c": "auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while id self nil YES NO @interface @implementation @end @property @synthesize @dynamic @selector @protocol @class @import",
       lua: "and break do else elseif end false for function if in local nil not or repeat return then true until while continue type export typeof",
+      json: "true false null",
+      yaml: "true false null yes no on off",
     };
     const keywords = (keywordSets[lang] || keywordSets.javascript)
       .split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     const comments = lang === "html"
       ? "<!--[\\s\\S]*?-->"
+      : lang === "json"
+        ? "(?!)"
+      : lang === "yaml"
+        ? "#[^\\n]*"
       : lang === "python"
         ? "#[^\\n]*|\\x22\\x22\\x22[\\s\\S]*?\\x22\\x22\\x22|\\x27\\x27\\x27[\\s\\S]*?\\x27\\x27\\x27"
         : lang === "lua"
@@ -389,8 +463,9 @@ try {
           : "(?:\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*)";
     const strings = "(?:\\x22(?:\\\\.|[^\\x22\\\\])*\\x22|\\x27(?:\\\\.|[^\\x27\\\\])*\\x27|`(?:\\\\.|[^`\\\\])*`)";
     const tag = lang === "html" ? "(?:<![^>]*>|<\\/?[A-Za-z][^>]*>)" : "(?!)";
+    const key = lang === "json" ? "\\x22(?:\\\\.|[^\\x22\\\\])*\\x22(?=\\s*:)" : lang === "yaml" ? "^[ \\t]*[\\w.-]+(?=\\s*:)" : "(?!)";
     const regex = new RegExp(
-      `(${comments})|(${strings})|(${tag})|(\\b(?:0[xX][\\da-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b)|(\\b(?:${keywords})\\b)|(\\b[A-Za-z_$][\\w$]*(?=\\s*\\())`,
+      `(${comments})|(${key})|(${strings})|(${tag})|(\\b(?:0[xX][\\da-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b)|(\\b(?:${keywords})\\b)|(\\b[A-Za-z_$][\\w$]*(?=\\s*\\())`,
       "gm",
     );
     let output = "";
@@ -398,7 +473,7 @@ try {
     for (const match of source.matchAll(regex)) {
       output += escapeHtml(source.slice(cursor, match.index));
       const token = match[0];
-      const className = match[1] ? "comment" : match[2] ? "string" : match[3] ? "tag" : match[4] ? "number" : match[5] ? "keyword" : "function";
+      const className = match[1] ? "comment" : match[2] ? "tag" : match[3] ? "string" : match[4] ? "tag" : match[5] ? "number" : match[6] ? "keyword" : "function";
       output += `<span class="syntax-${className}">${escapeHtml(token)}</span>`;
       cursor = match.index + token.length;
     }
@@ -544,7 +619,7 @@ try {
           ["unlocked", "doing"].includes(taskStatus(node)),
       );
     const query = String($("#canvas-search")?.value || "").trim().toLocaleLowerCase();
-    if (query) nodes = nodes.filter((node) => [node.title, node.content, node.description, node.type, node.url, ...(node.items || []).flatMap((item) => [item.text, ...(item.children || []).map((child) => child.text)])]
+    if (query) nodes = nodes.filter((node) => [node.title, node.content, node.description, node.type, node.url, node.mediaUrl, ...(node.items || []).flatMap((item) => [item.text, ...(item.children || []).map((child) => child.text)])]
       .some((value) => String(value || "").toLocaleLowerCase().includes(query)));
     return nodes
       .filter((node) => !hiddenByCollapsedGroup(node))
@@ -555,12 +630,50 @@ try {
       });
   }
   function render() {
-    const visible = new Set(visibleNodes().map((node) => node.id));
+    const activeNodes = visibleNodes();
+    const activeIds = new Set(activeNodes.map((node) => node.id));
+    const bundles = ProjectiumCore.bundleVisibleEdges(doc.edges, doc.nodes)
+      .filter((bundle) => activeIds.has(bundle.from.id) && activeIds.has(bundle.to.id));
+    const portLayout = ProjectiumCore.layoutConnectionPorts(bundles, doc.nodes);
+    let portSizesChanged = false;
+    doc.nodes.forEach((node) => {
+      const size = portLayout.sizes[node.id];
+      if (!size) return;
+      const current = ProjectiumCore.effectiveSize(node);
+      if (node.type === "group" && node.collapsed) {
+        if (size.height > current.height + 0.5) {
+          node.connectionPortHeight = size.height;
+          node.updatedAt = now();
+          portSizesChanged = true;
+        }
+      } else if (size.height > current.height + 0.5) {
+        node.height = size.height;
+        node.updatedAt = now();
+        portSizesChanged = true;
+      }
+      if (size.width > current.width + 0.5) {
+        node.width = size.width;
+        node.updatedAt = now();
+        portSizesChanged = true;
+      }
+    });
+    if (portSizesChanged && !storageReadOnly) saveSoon();
+    const renderedNodes = nodesInViewport(activeNodes);
+    const visible = new Set(renderedNodes.map((node) => node.id));
     applyViewportTransform();
-    transform.innerHTML = "";
-    visibleNodes().forEach((node) => {
-      const element = createNodeElement(node);
-      transform.appendChild(element);
+    const keepMedia = new Map(renderedNodes.filter((node) => node.type === "media").map((node) => [node.id, node]));
+    [...transform.children].forEach((element) => {
+      const id = element.dataset.id;
+      if (!id || !keepMedia.has(id) || element.__projectiumNodeRef !== keepMedia.get(id)) element.remove();
+    });
+    renderedNodes.forEach((node) => {
+      let element = node.type === "media" ? $(`.node.media[data-id="${CSS.escape(node.id)}"]`, transform) : null;
+      if (element) updateMediaNodeElement(element, node);
+      else {
+        element = createNodeElement(node);
+        if (node.type === "media") element.__projectiumNodeRef = node;
+        transform.appendChild(element);
+      }
       if (node.type === "group" && !node.collapsed) {
         const handle = $(".node-resize-handle", element);
         handle.classList.add("group-resize-proxy");
@@ -574,7 +687,7 @@ try {
       }
     });
     applyReadOnlyControls();
-    drawEdges(visible);
+    drawEdges(visible, bundles, portLayout.ports);
     const hasCycle = ProjectiumCore.hasDependencyCycle(doc.nodes, doc.edges);
     $("#cycle-warning").hidden = !hasCycle;
     const empty = doc.nodes.length === 0;
@@ -604,6 +717,28 @@ try {
     canvas.style.backgroundSize = `${gridSize}px ${gridSize}px`;
     $("#zoom-label").textContent = `${Math.round(doc.viewport.zoom * 100)}%`;
   }
+  function scheduleViewportRender() {
+    if (viewportRenderFrame !== null) return;
+    viewportRenderFrame = requestAnimationFrame(() => {
+      viewportRenderFrame = null;
+      render();
+    });
+  }
+  function nodesInViewport(nodes) {
+    const rect = canvas.getBoundingClientRect();
+    const zoom = Math.max(0.1, Number(doc.viewport.zoom) || 1);
+    const width = canvas.clientWidth || rect.width;
+    const height = canvas.clientHeight || rect.height;
+    const overscanX = Math.max(280, width * 0.55) / zoom;
+    const overscanY = Math.max(240, height * 0.55) / zoom;
+    const bounds = {
+      left: (-doc.viewport.x) / zoom - overscanX,
+      top: (-doc.viewport.y) / zoom - overscanY,
+      right: (width - doc.viewport.x) / zoom + overscanX,
+      bottom: (height - doc.viewport.y) / zoom + overscanY,
+    };
+    return nodes.filter((node) => ProjectiumCore.nodeIntersectsViewport(node, bounds));
+  }
   function createNodeElement(node) {
     const el = document.createElement("article");
     const status = taskStatus(node);
@@ -622,7 +757,7 @@ try {
     el.setAttribute("aria-label", `${label}: ${node.title || t("node.untitled")}`);
     el.style.width = `${node.width || 194}px`;
     const dimensions = nodeDimensions(node.type);
-    el.style.height = `${isGroup && node.collapsed ? 48 : Math.max(isGroup ? 180 : 96, node.height || dimensions.height)}px`;
+    el.style.height = `${isGroup && node.collapsed ? Math.max(48, node.connectionPortHeight || 48) : Math.max(isGroup ? 180 : 96, node.height || dimensions.height)}px`;
     el.style.transform = `translate3d(${node.x}px,${node.y}px,0)`;
     const childLayers = isGroup
       ? doc.nodes.filter((item) => item.parentGroupId === node.id).map((item) => item.zIndex || 0)
@@ -687,7 +822,16 @@ try {
         const forward = dx * vector[0] + dy * vector[1];
         return { other, forward, side: Math.abs(dx * vector[1] - dy * vector[0]) };
       }).filter((candidate) => candidate.forward > 0).sort((a, b) => (a.side + a.forward * 0.2) - (b.side + b.forward * 0.2));
-      if (candidates[0]) { event.preventDefault(); $(`.node[data-id="${CSS.escape(candidates[0].other.id)}"]`)?.focus(); }
+      if (candidates[0]) {
+        event.preventDefault();
+        const target = candidates[0].other;
+        const targetElement = $(`.node[data-id="${CSS.escape(target.id)}"]`);
+        if (targetElement) targetElement.focus();
+        else {
+          centerOn(target.id);
+          requestAnimationFrame(() => $(`.node[data-id="${CSS.escape(target.id)}"]`)?.focus());
+        }
+      }
     });
     $(".group-collapse-button", el)?.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -712,7 +856,25 @@ try {
     });
     return el;
   }
-  function drawEdges(visible) {
+  function updateMediaNodeElement(element, node) {
+    element.__projectiumNodeRef = node;
+    element.classList.toggle("selected", selectedIds.has(node.id));
+    element.classList.toggle("pinned", Boolean(node.pinned));
+    element.classList.toggle("collapsed", Boolean(node.collapsed));
+    element.setAttribute("aria-label", `${t("node.type.media").toUpperCase()}: ${node.title || t("node.untitled")}`);
+    element.style.width = `${node.width || nodeDimensions("media").width}px`;
+    element.style.height = `${Math.max(96, node.height || nodeDimensions("media").height)}px`;
+    element.style.transform = `translate3d(${node.x}px,${node.y}px,0)`;
+    element.style.zIndex = String(node.zIndex || 0);
+    if (node.accentColor) element.style.setProperty("--node-accent", node.accentColor);
+    else element.style.removeProperty("--node-accent");
+    const icon = $(".node-icon", element);
+    if (icon) icon.className = `node-icon fa-solid ${NODE_ICON_CHOICES.some((item) => item.icon === node.icon) ? node.icon : iconForType("media")}`;
+    const title = $(".node-title", element);
+    if (title) title.textContent = node.title || t("node.untitled");
+    renderMediaPreview(node, $(".node-content", element));
+  }
+  function drawEdges(visible, bundles, portLayout) {
     edgeGroup.innerHTML = "";
     const hasCycle = ProjectiumCore.hasDependencyCycle(doc.nodes, doc.edges);
     const visibleNodes = doc.nodes.filter((node) => visible.has(node.id) && !ProjectiumCore.hiddenByCollapsedGroup(node, doc.nodes));
@@ -726,36 +888,45 @@ try {
       }
       return false;
     };
-    doc.edges.forEach((edge) => {
-        const endpoints = ProjectiumCore.visibleEdgeEndpoints(edge, doc.nodes);
-        const from = endpoints?.from, to = endpoints?.to;
-        if (!from || !to || !visible.has(from.id) || !visible.has(to.id)) return;
+    const routeCache = new Map();
+    (Array.isArray(bundles) ? bundles : []).forEach((bundle, bundleIndex) => {
+        const { from, to, kind } = bundle;
+        if (!visible.has(from.id) || !visible.has(to.id)) return;
         const obstacles = visibleNodes.filter((node) => node.id !== from.id && node.id !== to.id && !(node.type === "group" && (containsNode(node, from) || containsNode(node, to))));
-        const geometry = connectionGeometry(from, to, { x: 0, y: 0 }, obstacles);
+        visibleNodes.filter((group) => group.type === "group" && !group.collapsed && (containsNode(group, from) || containsNode(group, to))).forEach((group) => {
+          obstacles.push({ id: `${group.id}:header`, routingObstacle: true, type: "group-header", x: group.x, y: group.y, width: group.width || nodeDimensions("group").width, height: 46 });
+        });
+        const ports = portLayout?.[bundleIndex];
+        const routeKey = `${kind}:${from.id}>${to.id}:${ports?.from?.x},${ports?.from?.y}:${ports?.to?.x},${ports?.to?.y}:${connectionPreferences().curve}`;
+        let geometry = routeCache.get(routeKey);
+        if (!geometry) { geometry = connectionGeometry(from, to, { x: 0, y: 0 }, obstacles, ports?.from, ports?.to); routeCache.set(routeKey, geometry); }
         const path = document.createElementNS(
           "http://www.w3.org/2000/svg",
           "path",
         );
         path.setAttribute("d", geometry.path);
-        path.setAttribute("class", edge.kind);
-        if (edge.kind === "depends" && hasCycle) path.classList.add("cycle-warning");
-        path.style.strokeDasharray = connectionDash(edge.kind);
+        path.setAttribute("class", kind);
+        if (kind === "depends" && hasCycle) path.classList.add("cycle-warning");
+        path.style.strokeDasharray = connectionDash(kind);
         path.setAttribute("marker-start", "url(#origin-dot)");
-        path.setAttribute("marker-end", `url(#arrow-${edge.kind})`);
-        path.dataset.id = edge.id;
+        path.setAttribute("marker-end", `url(#arrow-${kind})`);
+        path.dataset.id = bundle.edgeIds[0];
+        path.dataset.edgeIds = JSON.stringify(bundle.edgeIds);
         path.dataset.from = from.id;
         path.dataset.to = to.id;
+        path.dataset.bundleCount = String(bundle.edgeIds.length);
+        if (bundle.edgeIds.length > 1) path.classList.add("bundled-connection");
         path.setAttribute("role", "button");
         path.setAttribute("tabindex", "0");
         const fromTitle = from.title || from.type;
         const toTitle = to.title || to.type;
-        path.setAttribute("aria-label", `${fromTitle} → ${toTitle} (${edge.kind})`);
+        path.setAttribute("aria-label", `${fromTitle} → ${toTitle} (${kind})${bundle.edgeIds.length > 1 ? ` · ${bundle.edgeIds.length} conexões` : ""}`);
         const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-        title.textContent = `From: ${fromTitle} → To: ${toTitle}`;
+        title.textContent = `From: ${fromTitle} → To: ${toTitle}${bundle.edgeIds.length > 1 ? ` (${bundle.edgeIds.length} connections)` : ""}`;
         path.appendChild(title);
         path.addEventListener("keydown", (event) => {
           if (event.key !== "Delete" && event.key !== "Backspace") return;
-          event.preventDefault(); pushUndo(); doc.edges = doc.edges.filter((item) => item.id !== edge.id); saveSoon(); render();
+          event.preventDefault(); pushUndo(); const ids = new Set(JSON.parse(path.dataset.edgeIds || "[]")); doc.edges = doc.edges.filter((item) => !ids.has(item.id)); saveSoon(); render();
         });
         path.setAttribute("vector-effect", "non-scaling-stroke");
         edgeGroup.appendChild(path);
@@ -1142,8 +1313,94 @@ try {
     const height = Math.max(96, Number(node.height) || nodeDimensions("todo").height);
     return Math.max(5, Math.floor((height - 55) / 22));
   }
+  function mediaEmbedUrl(raw) {
+    try {
+      const url = new URL(raw); const host = url.hostname.toLowerCase();
+      if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"].includes(host)) {
+        const id = url.searchParams.get("v") || url.pathname.match(/^\/(?:embed|shorts)\/([^/?]+)/)?.[1];
+        return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+      }
+      if (host === "youtu.be") { const id = url.pathname.split("/").filter(Boolean)[0]; return id ? `https://www.youtube-nocookie.com/embed/${id}` : null; }
+      if (["drive.google.com", "docs.google.com"].includes(host)) {
+        const id = url.pathname.match(/\/d\/([A-Za-z0-9_-]+)/)?.[1];
+        return id ? `https://drive.google.com/file/d/${id}/preview` : null;
+      }
+      if (host === "github.com") {
+        const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/);
+        if (match) return `https://raw.githubusercontent.com/${match[1]}/${match[2]}/${match[3]}/${match[4].split("/").map(encodeURIComponent).join("/")}`;
+      }
+    } catch { return null; }
+    return null;
+  }
+  function renderMediaPreview(node, content) {
+    const url = safeReferenceUrl(node.mediaUrl);
+    const kind = ["image", "video", "audio", "link", "embed"].includes(node.mediaKind) ? node.mediaKind : "image";
+    const previewKey = `${kind}\u0000${url || ""}`;
+    const existing = content.querySelector(":scope > .media-preview");
+    const cached = mediaPreviewCache.get(node.id);
+    const stablePreview = existing?.dataset.previewKey === previewKey ? existing : cached?.key === previewKey ? cached.element : null;
+    if (stablePreview) {
+      const link = stablePreview.querySelector(":scope > a:last-child");
+      if (link) link.textContent = kind === "link" ? (node.title || url) : t("media.openSource");
+      const media = stablePreview.querySelector("img, video, audio, iframe");
+      if (media && node.title && kind === "image") media.alt = node.title;
+      if (media && node.title && kind !== "image") media.title = node.title;
+      if (stablePreview !== existing) content.replaceChildren(stablePreview);
+      return;
+    }
+    mediaPreviewCache.delete(node.id);
+    content.replaceChildren();
+    if (!url) {
+      const empty = document.createElement("span");
+      empty.className = "media-empty";
+      empty.textContent = t("media.empty");
+      content.appendChild(empty);
+      return;
+    }
+    const preview = document.createElement("div");
+    preview.className = "media-preview";
+    preview.dataset.previewKey = previewKey;
+    mediaPreviewCache.set(node.id, { key: previewKey, element: preview });
+    if (kind === "image") {
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = node.title || t("node.type.media");
+      image.loading = "lazy";
+      image.addEventListener("error", () => { const note = document.createElement("span"); note.className = "media-empty"; note.textContent = t("media.unavailable"); image.replaceWith(note); });
+      preview.appendChild(image);
+    } else if (kind === "embed") {
+      const target = mediaEmbedUrl(url);
+      if (target && !new URL(target).hostname.endsWith("raw.githubusercontent.com")) {
+        const frame = document.createElement("iframe"); frame.src = target; frame.title = node.title || t("node.type.media"); frame.loading = "lazy"; frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"; frame.allowFullscreen = true; frame.referrerPolicy = "strict-origin-when-cross-origin"; frame.sandbox = "allow-scripts allow-same-origin allow-presentation allow-popups"; preview.appendChild(frame);
+      } else {
+        const source=target || url; const pathname=new URL(source).pathname;
+        const video=/\.(mp4|webm|ogv|mov)$/i.test(pathname), audio=/\.(mp3|wav|ogg|m4a|flac)$/i.test(pathname), image=/\.(png|jpe?g|gif|webp|avif|svg)$/i.test(pathname);
+        if (video || audio) { const media=document.createElement(video?"video":"audio"); media.src=source; media.controls=true; media.preload="metadata"; preview.appendChild(media); }
+        else if (image) { const img=document.createElement("img"); img.src=source; img.alt=node.title||t("node.type.media"); img.loading="lazy"; preview.appendChild(img); }
+        else if (target) { const a=document.createElement("a");a.href=target;a.target="_blank";a.rel="noopener noreferrer";a.textContent=t("media.openSource");preview.appendChild(a); }
+        else { const note = document.createElement("span"); note.className = "media-empty"; note.textContent = t("media.embedUnsupported"); preview.appendChild(note); }
+      }
+    } else if (kind === "video" || kind === "audio") {
+      const media = document.createElement(kind);
+      media.src = url;
+      media.controls = true;
+      media.preload = "metadata";
+      media.setAttribute("aria-label", node.title || t("node.type.media"));
+      preview.appendChild(media);
+    }
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.dataset.nodeControl = "";
+    link.textContent = kind === "link" ? (node.title || url) : t("media.openSource");
+    preview.appendChild(link);
+    content.appendChild(preview);
+  }
   function renderNodeContent(node, content) {
-    if (node.type === "chart") {
+    if (node.type === "media") {
+      renderMediaPreview(node, content);
+    } else if (node.type === "chart") {
       content.replaceChildren(renderChartSvg(node));
     } else if (node.type === "task") {
       renderTaskPreview(node, content);
@@ -1164,14 +1421,95 @@ try {
       content.innerHTML = `<span class="script-language"></span><pre class="script-preview-code"><code></code></pre>`;
       $(".script-language", content).textContent = language;
       $("code", content).innerHTML = highlightScript(node.content || "", node.language || "javascript");
+    } else if (node.type === "shortcut") {
+      content.replaceChildren();
+      const targets = (node.shortcutTargets || []).map(getNode).filter(Boolean);
+      if (!targets.length) { content.textContent = t("shortcut.empty"); return; }
+      const list = document.createElement("div"); list.className = "shortcut-target-list";
+      targets.forEach((target) => {
+        const link = document.createElement("a");
+        link.className = "shortcut-node-link";
+        link.href = `#${encodeURIComponent(nodeReferenceId(target))}`;
+        link.dataset.shortcutTarget = target.id;
+        link.innerHTML = '<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span></span>';
+        $("span", link).textContent = target.title || t("node.untitled");
+        list.appendChild(link);
+      });
+      content.appendChild(list);
     } else if (node.type === "todo") {
       renderTodoPreview(node, content);
+    } else if (node.type === "contacts") {
+      content.replaceChildren();
+      const services = { Discord:"fa-discord", Trello:"fa-trello", YouTube:"fa-youtube", Roblox:"fa-gamepad", Gmail:"fa-envelope", GitHub:"fa-github", Twitch:"fa-twitch", Instagram:"fa-instagram", Reddit:"fa-reddit-alien" };
+      const list = document.createElement("div"); list.className = "contact-card-list";
+      (node.contactEntries || []).forEach((entry) => { const href = safeReferenceUrl(entry.url); if (!href) return; const a = document.createElement("a"); a.className="contact-card"; a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; a.dataset.nodeControl=""; const icon=document.createElement("i"); icon.className=`fa-brands ${services[entry.service] || "fa-solid fa-link"}`; icon.setAttribute("aria-hidden","true"); const label=document.createElement("span"); label.textContent=entry.label || entry.service; a.append(icon,label); list.appendChild(a); });
+      if (!list.children.length) { const empty=document.createElement("span"); empty.className="media-empty"; empty.textContent=t("contacts.empty"); content.appendChild(empty); } else content.appendChild(list);
+    } else if (node.type === "datetime") {
+      const storedDate = node.datetimeMode === "custom" && node.datetimeValue ? new Date(node.datetimeValue) : null;
+      const date = storedDate && Number.isFinite(storedDate.getTime()) ? storedDate : new Date();
+      const dateFormat = node.dateFormat || "locale"; const timeFormat = node.timeFormat === "12" ? "12" : "24";
+      const locales = { mdy:"en-US", dmy:"en-GB", ymd:"sv-SE", locale:navigator.language || "en", iso:"en-CA" };
+      const showDate = node.showDate !== false; const showTime = node.showTime !== false;
+      const dateText = !showDate ? "" : dateFormat === "iso"
+        ? `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`
+        : new Intl.DateTimeFormat(locales[dateFormat] || "en", { year:"numeric", month:"2-digit", day:"2-digit" }).format(date);
+      const timeText = !showTime ? "" : new Intl.DateTimeFormat(undefined, { hour:"2-digit", minute:"2-digit", ...(timeFormat === "24" ? {hourCycle:"h23"} : {hour12:true}) }).format(date);
+      content.innerHTML = '<div class="datetime-preview"><i class="fa-regular fa-calendar" aria-hidden="true"></i><strong></strong><span></span></div>';
+      const preview = $(".datetime-preview", content); const icon = $("i", preview); const dateElement = $("strong",preview); const timeElement = $("span",preview);
+      icon.className = `fa-regular fa-${showDate ? "calendar" : "clock"}`;
+      dateElement.textContent = dateText; dateElement.hidden = !showDate;
+      timeElement.textContent = timeText; timeElement.hidden = !showTime;
+      preview.classList.toggle("datetime-time-only", !showDate && showTime);
     } else {
       content.textContent = node.type === "group"
         ? (node.description || t("node.group.dropHint"))
         : node.description || node.content || t("node.emptyContent");
       if (node.type === "group") content.dataset.groupStats = String(doc.nodes.filter((item) => item.parentGroupId === node.id).length);
     }
+  }
+  function toLocalDateTimeValue(date = new Date()) {
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+  function renderShortcutTargetsEditor(node) {
+    const list = $("#shortcut-target-list");
+    if (!list) return;
+    list.replaceChildren();
+    (node.shortcutTargets || []).map(getNode).filter(Boolean).forEach((target) => {
+      const row = document.createElement("div"); row.className = "shortcut-target-row";
+      const label = document.createElement("span"); label.textContent = target.title || t("node.untitled");
+      const remove = document.createElement("button"); remove.type = "button"; remove.className = "todo-item-action icon-button shortcut-target-remove";
+      remove.dataset.removeShortcutTarget = target.id; remove.setAttribute("aria-label", t("shortcut.removeTarget")); remove.title = t("shortcut.removeTarget");
+      remove.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+      row.append(label, remove); list.appendChild(row);
+    });
+  }
+  function populateShortcutTargetOptions(node) {
+    const select = $("#shortcut-targets");
+    if (!select) return;
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = ""; placeholder.textContent = t("shortcut.selectTarget"); placeholder.selected = true;
+    select.appendChild(placeholder);
+    const used = new Set(node.shortcutTargets || []);
+    let available = 0;
+    doc.nodes.filter((candidate) => candidate.id !== node.id && !used.has(candidate.id)).forEach((candidate) => {
+      const option = document.createElement("option");
+      option.value = candidate.id; option.textContent = candidate.title || t("node.untitled");
+      select.appendChild(option); available += 1;
+    });
+    select.disabled = available === 0;
+    $("#shortcut-target-add").disabled = true;
+  }
+  function nodeReferenceId(node) {
+    if (!node) return "";
+    if (node.shortcutId) return String(node.shortcutId);
+    const slug = String(node.title || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!slug) return String(node.id || "");
+    const collision = doc.nodes.some((candidate) => candidate.id !== node.id && (candidate.shortcutId
+      ? candidate.shortcutId === slug
+      : String(candidate.title || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") === slug));
+    return collision ? String(node.id) : slug;
   }
   function updateNodeCanvasPreview(node) {
     const element = $(`.node[data-id="${CSS.escape(node.id)}"]`);
@@ -1402,6 +1740,25 @@ try {
     }
     return data;
   }
+  const CONTACT_SERVICES = ["Discord","Trello","YouTube","Roblox","Gmail","GitHub","Twitch","Instagram","Reddit"];
+  function renderContactEditor(node) {
+    const box=$("#contacts-editor"); if (!box) return; box.replaceChildren();
+    (node.contactEntries || []).forEach((entry,index) => {
+      const row=document.createElement("div"); row.className="contact-editor-row";
+      const service=document.createElement("select"); service.dataset.contactService=String(index); CONTACT_SERVICES.forEach((name)=>{const o=document.createElement("option");o.value=name;o.textContent=name;o.selected=name===entry.service;service.append(o);});
+      const label=document.createElement("input"); label.type="text"; label.placeholder=t("contacts.label"); label.value=entry.label||""; label.dataset.contactLabel=String(index);
+      const url=document.createElement("input"); url.type="url"; url.placeholder="https://"; url.value=entry.url||""; url.dataset.contactUrl=String(index);
+      const remove=document.createElement("button"); remove.type="button"; remove.className="icon-button"; remove.dataset.contactRemove=String(index); remove.setAttribute("aria-label",t("contacts.remove")); remove.textContent="×";
+      row.append(service,label,url,remove); box.append(row);
+    });
+  }
+  function readContactEditor() {
+    return $$(".contact-editor-row",$("#contacts-editor")).map((row)=>({service:$('[data-contact-service]',row).value,label:$('[data-contact-label]',row).value.trim(),url:$('[data-contact-url]',row).value.trim()}));
+  }
+  function commitContactEditor() { const n=getNode(selectedId); if (!n || n.type!=="contacts") return; const entries=readContactEditor(); for (const entry of entries) { if (!entry.url) continue; const safe=safeReferenceUrl(entry.url); if (!safe) { showToast(t("media.invalidUrl")); return; } entry.url=safe; } pushUndo(); n.contactEntries=entries; n.updatedAt=now(); saveSoon(); updateNodeCanvasPreview(n); }
+  $("#contact-add").addEventListener("click",()=>{ const n=getNode(selectedId); if(n?.type!=="contacts") return; pushUndo(); n.contactEntries ||= []; n.contactEntries.push({service:"GitHub",label:"",url:""}); saveSoon(); renderContactEditor(n); });
+  $("#contacts-editor").addEventListener("change",(event)=>{ if(event.target.matches("select,input")) commitContactEditor(); });
+  $("#contacts-editor").addEventListener("click",(event)=>{ const b=event.target.closest("[data-contact-remove]"); if(!b)return; const n=getNode(selectedId); if(!n)return; n.contactEntries.splice(Number(b.dataset.contactRemove),1); renderContactEditor(n); commitContactEditor(); });
   function updateInspector() {
     const multi = selectedIds.size > 1;
     const multiPanel = $("#multi-selection");
@@ -1431,12 +1788,35 @@ try {
     $("#script-code").value = node.content || "";
     $("#reference-options").hidden = node.type !== "reference";
     $("#node-url").value = node.url || "";
+    $("#media-options").hidden = node.type !== "media";
+    $("#media-url").value = node.mediaUrl || "";
+    $("#media-kind").value = ["image", "video", "audio", "link", "embed"].includes(node.mediaKind) ? node.mediaKind : "image";
+    $("#contacts-options").hidden = node.type !== "contacts";
+    $("#datetime-options").hidden = node.type !== "datetime";
+    $("#datetime-source").value = node.datetimeMode === "custom" ? "custom" : "current";
+    $("#datetime-value").value = node.datetimeValue || toLocalDateTimeValue(new Date());
+    $("#datetime-value").disabled = node.datetimeMode !== "custom";
+    $("#datetime-format").value = ["locale","mdy","dmy","ymd","iso"].includes(node.dateFormat) ? node.dateFormat : "locale";
+    $("#datetime-show-date").checked = node.showDate !== false;
+    $("#datetime-show-time").checked = node.showTime !== false;
+    $("#datetime-time-format").value = node.timeFormat === "12" ? "12" : "24";
+    renderContactEditor(node);
     $("#script-options").hidden = node.type !== "script";
     $("#chart-options").hidden = node.type !== "chart";
-    $("#chart-type").value = ["pie", "bar", "line"].includes(node.chart?.type) ? node.chart.type : "bar";
+    $("#chart-type").value =
+      ["pie", "bar", "line"].includes(node.chart?.type) ? node.chart.type : "bar";
     $("#chart-data").value = formatChartData(node.chart);
-    $("#script-language").value = SCRIPT_LANGUAGES.some(([id]) => id === node.language) ? node.language : "javascript";
+    const scriptLanguage = SCRIPT_LANGUAGES.some(([id]) => id === node.language) ? node.language : "javascript";
+    $("#script-language").value = scriptLanguage;
+    if (node.type === "script") {
+      lastScriptLanguage = scriptLanguage;
+      persistScriptLanguagePreference(scriptLanguage);
+    }
     updateCodeHighlight();
+    $("#shortcut-options").hidden = node.type !== "shortcut";
+    $("#node-shortcut-id").value = node.shortcutId || "";
+    populateShortcutTargetOptions(node);
+    renderShortcutTargetsEditor(node);
     $("#task-options").hidden = node.type !== "task";
     if (node.type === "task") renderTaskSubtasksEditor(node);
     $("#node-done").checked = Boolean(node.completedAt);
@@ -1470,6 +1850,10 @@ try {
         : type === "script" ? { width: 270, height: 180 }
           : type === "reference" ? { width: 250, height: 130 }
             : type === "todo" ? { width: 250, height: 170 }
+              : type === "shortcut" ? { width: 240, height: 160 }
+              : type === "media" ? { width: 280, height: 220 }
+              : type === "contacts" ? { width: 280, height: 220 }
+              : type === "datetime" ? { width: 250, height: 150 }
               : { width: 194, height: 112 };
   }
   function resizeMinimum(node) {
@@ -1479,6 +1863,12 @@ try {
         ? { width: 220, height: 160 }
       : node.type === "script"
         ? { width: 200, height: 140 }
+        : node.type === "shortcut"
+          ? { width: 180, height: 120 }
+          : node.type === "media"
+            ? { width: 200, height: 150 }
+            : node.type === "contacts" ? { width: 200, height: 150 }
+            : node.type === "datetime" ? { width: 180, height: 110 }
         : { width: 150, height: 96 };
   }
   function connectionPreferences() {
@@ -1497,10 +1887,10 @@ try {
     if (line === "dotted") return "1 5";
     return kind === "depends" ? "7 5" : "3 5";
   }
-  function connectionGeometry(from, to, offset = { x: 0, y: 0 }, obstacles = []) {
+  function connectionGeometry(from, to, offset = { x: 0, y: 0 }, obstacles = [], startPort = null, endPort = null) {
     const prefs = connectionPreferences();
     return {
-      ...ProjectiumCore.routeConnection(from, to, { curve: prefs.curve, offset, obstacles, padding: 16 }),
+      ...ProjectiumCore.routeConnection(from, to, { curve: prefs.curve, offset, obstacles, padding: 16, startPort, endPort }),
       dash: connectionDash("depends", prefs.line),
     };
   }
@@ -1522,7 +1912,10 @@ try {
       width: dimensions.width,
       height: dimensions.height,
       url: "",
-      language: "javascript",
+      mediaUrl: "",
+      mediaKind: "image",
+      contactEntries: [], dateFormat: "locale", datetimeMode: "current", datetimeValue: "", showDate: true, showTime: true, timeFormat: "24",
+      language: type === "script" ? lastScriptLanguage : "javascript",
       items: [],
       subtasks: [],
       chart: { type: "bar", data: [
@@ -1530,6 +1923,8 @@ try {
         { label: "Beta", value: 24 },
         { label: "Gamma", value: 18 },
       ] },
+      shortcutId: "",
+      shortcutTargets: [],
       pinned: false,
       collapsed: false,
       ports: { inputs: [], outputs: [] },
@@ -1547,7 +1942,20 @@ try {
     doc.nodes.push(node);
     saveSoon();
     selectNode(node.id, true);
+    if (!isNodeFullyVisible(node)) centerOn(node.id);
     showToast(t("node.added").replace("{type}", t(`node.type.${type}`)));
+  }
+  function isNodeFullyVisible(node) {
+    const rect = canvas.getBoundingClientRect();
+    const zoom = Math.max(0.1, Number(doc.viewport.zoom) || 1);
+    const size = nodeDimensions(node.type);
+    const left = rect.left + doc.viewport.x + node.x * zoom;
+    const top = rect.top + doc.viewport.y + node.y * zoom;
+    const right = left + (node.width || size.width) * zoom;
+    const bottom = top + (node.type === "group" && node.collapsed ? 48 : node.height || size.height) * zoom;
+    const margin = 20;
+    return left >= rect.left + margin && top >= rect.top + margin
+      && right <= rect.right - margin && bottom <= rect.bottom - margin;
   }
   function findOpenNodePosition(type) {
     const { width, height } = nodeDimensions(type);
@@ -1656,6 +2064,7 @@ try {
         if (remove.has(item.parentGroupId) && !remove.has(item.id)) item.parentGroupId = null;
       });
     }
+    doc.nodes.forEach((item) => { if (item.type === "shortcut") item.shortcutTargets = (item.shortcutTargets || []).filter((id) => !remove.has(id)); });
     doc.nodes = doc.nodes.filter((item) => !remove.has(item.id));
     doc.edges = doc.edges.filter((edge) => !remove.has(edge.from) && !remove.has(edge.to));
     setSelection([]);
@@ -1699,6 +2108,61 @@ try {
     saveSoon();
     render();
     showToast(t("node.duplicatedCount").replace("{count}", String(copies.length)));
+  }
+  let nodeClipboard = null;
+  function clipboardSelection() {
+    const roots = [...selectedIds].map(getNode).filter(Boolean);
+    if (!roots.length && getNode(selectedId)) roots.push(getNode(selectedId));
+    const ids = new Set(roots.map((node) => node.id));
+    const collect = (parentId) => doc.nodes.filter((node) => node.parentGroupId === parentId).forEach((child) => {
+      ids.add(child.id);
+      if (child.type === "group") collect(child.id);
+    });
+    roots.filter((node) => node.type === "group").forEach((node) => collect(node.id));
+    const nodes = doc.nodes.filter((node) => ids.has(node.id)).map((node) => JSON.parse(JSON.stringify(node)));
+    const edges = doc.edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to)).map((edge) => JSON.parse(JSON.stringify(edge)));
+    return { nodes, edges };
+  }
+  function copySelectedNodes() {
+    const copied = clipboardSelection();
+    if (!copied.nodes.length) return false;
+    nodeClipboard = copied;
+    showToast(t("keyboard.copied").replace("{count}", String(copied.nodes.length)));
+    return true;
+  }
+  function cutSelectedNodes() {
+    if (!copySelectedNodes()) return;
+    deleteSelected();
+  }
+  function pasteNodes() {
+    if (storageReadOnly || !nodeClipboard?.nodes.length) return;
+    pushUndo();
+    const idMap = new Map(nodeClipboard.nodes.map((node) => [node.id, uid("node")]));
+    const renewRows = (rows, prefix) => (rows || []).map((row) => ({
+      ...row,
+      id: uid(prefix),
+      children: Array.isArray(row.children) ? renewRows(row.children, `${prefix}_child`) : undefined,
+    })).map((row) => { if (row.children === undefined) delete row.children; return row; });
+    const copies = nodeClipboard.nodes.map((source, index) => {
+      const copy = JSON.parse(JSON.stringify(source));
+      copy.id = idMap.get(source.id);
+      copy.title = `${source.title || t("node.untitled")} ${t("node.copySuffix")}`;
+      copy.shortcutId = "";
+      copy.shortcutTargets = (source.shortcutTargets || []).map((id) => idMap.get(id) || id);
+      copy.parentGroupId = idMap.get(source.parentGroupId) || source.parentGroupId || null;
+      copy.x = (Number(source.x) || 0) + 32;
+      copy.y = (Number(source.y) || 0) + 32;
+      copy.zIndex = doc.nodes.length + index;
+      copy.items = renewRows(source.items, "item");
+      copy.subtasks = renewRows(source.subtasks, "subtask");
+      copy.createdAt = now(); copy.updatedAt = now();
+      return copy;
+    });
+    const copiedEdges = nodeClipboard.edges.map((edge) => ({ ...edge, id: uid("edge"), from: idMap.get(edge.from), to: idMap.get(edge.to) }));
+    doc.nodes.push(...copies); doc.edges.push(...copiedEdges);
+    setSelection(copies.filter((node) => !node.parentGroupId || !idMap.has(node.parentGroupId)).map((node) => node.id));
+    saveSoon(); render();
+    showToast(t("keyboard.pasted").replace("{count}", String(copies.length)));
   }
   function bringSelected(front) {
     const nodes = [...selectedIds].map(getNode).filter(Boolean);
@@ -1787,6 +2251,7 @@ try {
   }
   let pan = null;
   let panFrame = null;
+  let viewportRenderFrame = null;
   function groupDescendantIds(groupId, result = new Set()) {
     doc.nodes.filter((item) => item.parentGroupId === groupId).forEach((child) => {
       if (result.has(child.id)) return;
@@ -1847,6 +2312,18 @@ try {
       return;
     }
   }
+  function snapCanvasCoordinate(value) {
+    return doc.settings?.snapToGrid ? Math.round(value / 20) * 20 : value;
+  }
+  function drawCurrentEdges() {
+    const activeNodes = visibleNodes();
+    const activeIds = new Set(activeNodes.map((item) => item.id));
+    const bundles = ProjectiumCore.bundleVisibleEdges(doc.edges, doc.nodes)
+      .filter((bundle) => activeIds.has(bundle.from.id) && activeIds.has(bundle.to.id));
+    const ports = ProjectiumCore.layoutConnectionPorts(bundles, doc.nodes).ports;
+    const rendered = nodesInViewport(activeNodes);
+    drawEdges(new Set(rendered.map((item) => item.id)), bundles, ports);
+  }
   function applyNodeDragPosition() {
     if (!drag) return;
     const deltaX = (drag.latestX - drag.startX) / doc.viewport.zoom;
@@ -1858,8 +2335,8 @@ try {
     drag.ids.forEach((id) => {
       const node = getNode(id), start = drag.positions[id];
       if (!node || !start) return;
-      node.x = start.x + deltaX;
-      node.y = start.y + deltaY;
+      node.x = snapCanvasCoordinate(start.x + deltaX);
+      node.y = snapCanvasCoordinate(start.y + deltaY);
       const element = $(`.node[data-id="${CSS.escape(id)}"]`);
       if (element) {
         element.classList.add("dragging");
@@ -1873,7 +2350,7 @@ try {
         }
       }
     });
-    drawEdges(new Set(visibleNodes().map((item) => item.id)));
+    drawCurrentEdges();
   }
   function applyNodeResizePosition() {
     if (!resize) return;
@@ -1886,8 +2363,9 @@ try {
       pushUndo();
     }
     const minimum = resizeMinimum(node);
-    node.width = Math.max(minimum.width, resize.width + dx);
-    node.height = Math.max(minimum.height, resize.height + dy);
+    const snapSize = (value, min) => doc.settings?.snapToGrid ? Math.max(Math.ceil(min / 20) * 20, Math.round(value / 20) * 20) : Math.max(min, value);
+    node.width = snapSize(resize.width + dx, minimum.width);
+    node.height = snapSize(resize.height + dy, minimum.height);
     const element = $(`.node[data-id="${CSS.escape(node.id)}"]`);
     if (element) {
       element.style.width = `${node.width}px`;
@@ -1988,6 +2466,7 @@ try {
   }
   canvas.addEventListener("pointerup", finishNodeDrag);
   canvas.addEventListener("pointercancel", finishNodeDrag);
+  canvas.addEventListener("lostpointercapture", finishNodeDrag);
   function applyPanPosition() {
     if (!pan) return;
     doc.viewport.x = pan.viewportX + pan.latestX - pan.startX;
@@ -2036,6 +2515,7 @@ try {
     panFrame = null;
     applyPanPosition();
     pan = null;
+    scheduleViewportRender();
     saveSoon();
   }
   canvas.addEventListener("pointerup", finishPan);
@@ -2068,22 +2548,51 @@ try {
     }
     doc.viewport.zoom = next;
     applyViewportTransform();
+    scheduleViewportRender();
     saveSoon();
   }
   function centerOn(id = selectedId) {
     const node = getNode(id);
     if (!node) return;
-    doc.viewport.x = canvas.clientWidth / 2 - (node.x + 97) * doc.viewport.zoom;
-    doc.viewport.y =
-      canvas.clientHeight / 2 - (node.y + 56) * doc.viewport.zoom;
+    const size = ProjectiumCore.effectiveSize(node);
+    doc.viewport.x = canvas.clientWidth / 2 - (node.x + size.width / 2) * doc.viewport.zoom;
+    doc.viewport.y = canvas.clientHeight / 2 - (node.y + size.height / 2) * doc.viewport.zoom;
     applyViewportTransform();
+    scheduleViewportRender();
     saveSoon();
   }
+  function openNodeByReference(reference) {
+    let decoded = String(reference || "").replace(/^#/, "");
+    try { decoded = decodeURIComponent(decoded); } catch { /* Treat malformed escapes as literal IDs. */ }
+    const node = doc.nodes.find((candidate) => candidate.id === decoded || candidate.shortcutId === decoded || nodeReferenceId(candidate) === decoded);
+    if (!node) return false;
+    let parentId = node.parentGroupId;
+    while (parentId) {
+      const parent = getNode(parentId);
+      if (!parent) break;
+      parent.collapsed = false;
+      parentId = parent.parentGroupId;
+    }
+    selectNode(node.id, true);
+    centerOn(node.id);
+    return true;
+  }
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("[data-shortcut-target]");
+    if (!link) return;
+    event.preventDefault();
+    const target = getNode(link.dataset.shortcutTarget);
+    if (!target) return;
+    const ref = nodeReferenceId(target);
+    history.pushState(null, "", `#${encodeURIComponent(ref)}`);
+    openNodeByReference(ref);
+  });
+  window.addEventListener("hashchange", () => { if (location.hash) openNodeByReference(location.hash); });
   function fitNodesInView(nodes) {
     if (!nodes.length) return;
     const bounds = nodes.map((node) => {
-      const size = nodeDimensions(node.type);
-      return { x: node.x, y: node.y, width: node.width || size.width, height: node.type === "group" && node.collapsed ? 48 : node.height || size.height };
+      const size = ProjectiumCore.effectiveSize(node);
+      return { x: node.x, y: node.y, width: size.width, height: size.height };
     });
     const minX = Math.min(...bounds.map((box) => box.x));
     const minY = Math.min(...bounds.map((box) => box.y));
@@ -2096,6 +2605,7 @@ try {
     doc.viewport.x = (canvas.clientWidth - (minX + maxX) * doc.viewport.zoom) / 2;
     doc.viewport.y = (canvas.clientHeight - (minY + maxY) * doc.viewport.zoom) / 2;
     applyViewportTransform();
+    scheduleViewportRender();
   }
   function updateConnectUi() {
     $("#connect-button").classList.toggle("primary", connectMode);
@@ -2146,24 +2656,7 @@ try {
     dialog.showModal();
   }
   function wouldCycle(from, to) {
-    const graph = new Map();
-    doc.nodes.forEach((node) => graph.set(node.id, []));
-    doc.edges
-      .filter((edge) => edge.kind === "depends")
-      .forEach((edge) => graph.get(edge.from)?.push(edge.to));
-    graph.get(from)?.push(to);
-    const visited = new Set(),
-      stack = new Set();
-    const visit = (id) => {
-      if (stack.has(id)) return true;
-      if (visited.has(id)) return false;
-      visited.add(id);
-      stack.add(id);
-      const cycle = (graph.get(id) || []).some(visit);
-      stack.delete(id);
-      return cycle;
-    };
-    return [...graph.keys()].some(visit);
+    return ProjectiumCore.wouldCreateDependencyCycle(doc.nodes, doc.edges, from, to);
   }
   function createEdge(from, to, kind) {
     if (storageReadOnly) return;
@@ -2186,66 +2679,10 @@ try {
     showToast(`${kind} criado.`);
   }
   function layoutNodeSet(nodes, edges, originX, originY) {
-    const ids = new Set(nodes.map((node) => node.id));
-    const depends = edges.filter((edge) => edge.kind === "depends" && ids.has(edge.from) && ids.has(edge.to));
-    const related = edges.filter((edge) => edge.kind === "relates" && ids.has(edge.from) && ids.has(edge.to));
-    const depth = new Map();
-    const calculate = (id, active = new Set()) => {
-      if (depth.has(id)) return depth.get(id);
-      if (active.has(id)) return 0;
-      active.add(id);
-      const parents = depends.filter((edge) => edge.to === id);
-      const rank = parents.length ? Math.max(...parents.map((edge) => calculate(edge.from, new Set(active)))) + 1 : 0;
-      depth.set(id, rank);
-      return rank;
-    };
-    nodes.forEach((node) => calculate(node.id));
-    const relationDegree = new Map(nodes.map((node) => [node.id, 0]));
-    related.forEach((edge) => {
-      relationDegree.set(edge.from, relationDegree.get(edge.from) + 1);
-      relationDegree.set(edge.to, relationDegree.get(edge.to) + 1);
-    });
-    const originalOrder = new Map(nodes.map((node, index) => [node.id, index]));
-    const buckets = new Map();
-    nodes.forEach((node) => {
-      const rank = depth.get(node.id) || 0;
-      if (!buckets.has(rank)) buckets.set(rank, []);
-      buckets.get(rank).push(node);
-    });
-    const nodeSize = (node) => {
-      const defaults = nodeDimensions(node.type);
-      const minimum = resizeMinimum(node);
-      return {
-        width: Math.max(minimum.width, Number(node.width) || defaults.width),
-        height: node.type === "group" && node.collapsed
-          ? 48
-          : Math.max(minimum.height, Number(node.height) || defaults.height),
-      };
-    };
-    const ranks = [...buckets.keys()].sort((a, b) => a - b);
-    const columnX = new Map();
-    let nextX = originX;
-    const columnGap = 88;
-    ranks.forEach((rank) => {
-      columnX.set(rank, nextX);
-      const widest = Math.max(...buckets.get(rank).map((node) => nodeSize(node).width));
-      nextX += widest + columnGap;
-    });
-    let maxX = originX, maxY = originY;
-    ranks.forEach((rank) => {
-      const items = buckets.get(rank).sort((a, b) =>
-        relationDegree.get(b.id) - relationDegree.get(a.id) || originalOrder.get(a.id) - originalOrder.get(b.id));
-      let y = originY;
-      items.forEach((node) => {
-        const size = nodeSize(node);
-        node.x = columnX.get(rank);
-        node.y = y;
-        y += size.height + 34;
-        maxX = Math.max(maxX, node.x + size.width);
-        maxY = Math.max(maxY, node.y + size.height);
-      });
-    });
-    return { maxX, maxY };
+    const layout = ProjectiumCore.autoLayout(nodes, edges, { x: originX, y: originY, columnGap: 112, rowGap: 48, sweeps: 8 });
+    const positions = new Map(layout.nodes.map((node) => [node.id, node]));
+    nodes.forEach((node) => { const position = positions.get(node.id); if (position) { node.x = position.x; node.y = position.y; } });
+    return layout.bounds;
   }
   function moveGroupTree(groupId, dx, dy) {
     if (!dx && !dy) return;
@@ -2370,7 +2807,7 @@ try {
       if (control.type === "text" || control.tagName === "TEXTAREA") control.readOnly = storageReadOnly;
       else control.disabled = storageReadOnly;
     });
-    document.querySelectorAll("#node-form button, [data-add], #undo-button, #redo-button, #connect-button, #layout-button, #delete-node, #group-selected-button, #pin-selected-button, #inspector-connect, #context-menu button").forEach((button) => { button.disabled = storageReadOnly; });
+    document.querySelectorAll("#node-form button, [data-add], #undo-button, #redo-button, #connect-button, #snap-toggle, #layout-button, #delete-node, #group-selected-button, #pin-selected-button, #inspector-connect, #context-menu button").forEach((button) => { button.disabled = storageReadOnly; });
     updateHistoryButtons();
   }
   let panelResizeDrag = null;
@@ -2509,11 +2946,13 @@ try {
     persistPanelPreferences();
   });
   window.addEventListener("resize", () => {
+    scheduleViewportRender();
     const inspector = $("#inspector");
     if (panelPreferences.inspectorDocked || !inspector.classList.contains("open")) return;
     const rect = inspector.getBoundingClientRect();
     applyFloatingInspectorGeometry({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }, true);
   });
+  if ("ResizeObserver" in window) new ResizeObserver(scheduleViewportRender).observe(canvas);
 
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-add]");
@@ -2606,11 +3045,14 @@ try {
   function saveInspectorField(event) {
     if (storageReadOnly) return;
     const target = event.target;
+    if (target.id?.startsWith("datetime-")) return;
     const node = getNode(selectedId);
     if (!node || !target.matches("input, textarea, select")) return;
-    const textField = target.matches("#node-title, #node-content, #script-code, #node-url, #script-language, #chart-data, [data-todo-text], [data-todo-child-text], [data-subtask-text]");
+    if (target.id === "shortcut-targets") { $("#shortcut-target-add").disabled = !target.value; return; }
+    const textField = target.matches("#node-title, #node-content, #script-code, #node-url, #media-url, #script-language, #chart-data, #node-shortcut-id, #datetime-value, [data-todo-text], [data-todo-child-text], [data-subtask-text]");
+    if (target.id === "media-url" && event.type === "input") return;
     if (event.type === "input" && !textField) return;
-    if (event.type === "change" && textField && target.tagName !== "SELECT" && target.type !== "checkbox") return;
+    if (event.type === "change" && textField && target.tagName !== "SELECT" && target.type !== "checkbox" && target.id !== "media-url") return;
     rememberInspectorUndo();
     if (target.id === "node-title") {
       node.title = target.value;
@@ -2623,9 +3065,21 @@ try {
       updateCodeHighlight();
     } else if (target.id === "node-url") {
       node.url = target.value;
+    } else if (target.id === "media-url") {
+      node.mediaUrl = target.value;
+      updateNodeCanvasPreview(node);
+    } else if (target.id === "media-kind") {
+      node.mediaKind = ["image", "video", "audio", "link", "embed"].includes(target.value) ? target.value : "image";
+      updateNodeCanvasPreview(node);
     } else if (target.id === "script-language") {
       node.language = target.value;
+      lastScriptLanguage = target.value;
+      persistScriptLanguagePreference(lastScriptLanguage);
       updateCodeHighlight();
+    } else if (target.id === "node-shortcut-id") {
+      const value = target.value.trim();
+      if (!/^[A-Za-z0-9_-]{0,80}$/.test(value) || doc.nodes.some((candidate) => candidate.id !== node.id && value && candidate.shortcutId === value)) return;
+      node.shortcutId = value;
     } else if (target.id === "chart-type") {
       node.chart ||= { type: "bar", data: [] };
       node.chart.type = ["pie", "bar", "line"].includes(target.value) ? target.value : "bar";
@@ -2669,8 +3123,42 @@ try {
     if (["node-done", "node-pinned", "node-collapsed"].includes(target.id) || target.dataset.todoComplete || target.dataset.todoChildComplete || target.dataset.subtaskComplete) { renderTodoEditor(node); render(); }
     else updateNodeCanvasPreview(node);
   }
+  function saveDatetimeControl(event) {
+    const target = event.target;
+    if (storageReadOnly || !target.id?.startsWith("datetime-")) return;
+    const node = getNode(selectedId);
+    if (node?.type !== "datetime") return;
+    rememberInspectorUndo();
+    if (target.id === "datetime-source") {
+      node.datetimeMode = target.value === "custom" ? "custom" : "current";
+      if (node.datetimeMode === "custom" && !$("#datetime-value").value) $("#datetime-value").value = toLocalDateTimeValue(new Date());
+      node.datetimeValue = $("#datetime-value").value;
+      $("#datetime-value").disabled = node.datetimeMode !== "custom";
+    } else if (target.id === "datetime-value") {
+      node.datetimeValue = target.value;
+    } else if (target.id === "datetime-format") {
+      node.dateFormat = target.value;
+    } else if (target.id === "datetime-time-format") {
+      node.timeFormat = target.value === "12" ? "12" : "24";
+    } else if (target.id === "datetime-show-date") {
+      if (!target.checked && !$("#datetime-show-time").checked) $("#datetime-show-time").checked = true;
+      node.showDate = target.checked;
+      node.showTime = $("#datetime-show-time").checked;
+    } else if (target.id === "datetime-show-time") {
+      if (!target.checked && !$("#datetime-show-date").checked) $("#datetime-show-date").checked = true;
+      node.showTime = target.checked;
+      node.showDate = $("#datetime-show-date").checked;
+    } else {
+      return;
+    }
+    node.updatedAt = now();
+    saveSoon();
+    updateNodeCanvasPreview(node);
+  }
   $("#node-form").addEventListener("input", saveInspectorField);
   $("#node-form").addEventListener("change", saveInspectorField);
+  $("#datetime-options").addEventListener("change", saveDatetimeControl, true);
+  $("#datetime-options").addEventListener("input", saveDatetimeControl, true);
   $("#script-code").addEventListener("scroll", updateCodeHighlight);
   $("#script-code").addEventListener("keydown", (event) => {
     if (event.key !== "Tab") return;
@@ -2703,6 +3191,21 @@ try {
     updateNodeCanvasPreview(node);
     $(`[data-subtask-text]`, $("#task-subtasks-editor"))?.focus();
   });
+  $("#shortcut-target-add").addEventListener("click", () => {
+    const node = getNode(selectedId); const targetId = $("#shortcut-targets").value;
+    if (node?.type !== "shortcut" || !targetId || targetId === node.id || !getNode(targetId) || (node.shortcutTargets || []).includes(targetId)) return;
+    pushUndo();
+    node.shortcutTargets ||= []; node.shortcutTargets.push(targetId); node.updatedAt = now();
+    saveSoon(); populateShortcutTargetOptions(node); renderShortcutTargetsEditor(node); updateNodeCanvasPreview(node);
+  });
+  $("#shortcut-target-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-shortcut-target]"); const node = getNode(selectedId);
+    if (!button || node?.type !== "shortcut") return;
+    pushUndo();
+    node.shortcutTargets = (node.shortcutTargets || []).filter((id) => id !== button.dataset.removeShortcutTarget);
+    node.updatedAt = now(); saveSoon();
+    populateShortcutTargetOptions(node); renderShortcutTargetsEditor(node); updateNodeCanvasPreview(node);
+  });
   $("#node-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const node = getNode(selectedId);
@@ -2712,11 +3215,37 @@ try {
       showToast(t("node.reference.invalidUrl"));
       return;
     }
+    const mediaUrl = node.type === "media" ? safeReferenceUrl($("#media-url").value) : node.mediaUrl || "";
+    if (mediaUrl === null) {
+      showToast(t("media.invalidUrl"));
+      return;
+    }
     node.title = $("#node-title").value.trim() || "Sem título";
     node.content = node.type === "script" ? $("#script-code").value : $("#node-content").value;
     if (node.type !== "script") node.description = node.content;
     node.url = referenceUrl;
+    node.mediaUrl = mediaUrl;
+    node.mediaKind = ["image", "video", "audio", "link", "embed"].includes($("#media-kind").value) ? $("#media-kind").value : "image";
+    if (node.type === "datetime") {
+      node.datetimeMode = $("#datetime-source").value === "custom" ? "custom" : "current";
+      node.datetimeValue = $("#datetime-value").value;
+      node.dateFormat = $("#datetime-format").value;
+      node.showDate = $("#datetime-show-date").checked || !$("#datetime-show-time").checked;
+      node.showTime = $("#datetime-show-time").checked || !$("#datetime-show-date").checked;
+      node.timeFormat = $("#datetime-time-format").value === "12" ? "12" : "24";
+    }
+    node.contactEntries = readContactEditor().map((entry)=>({...entry,url:safeReferenceUrl(entry.url)||entry.url}));
     node.language = $("#script-language").value;
+    if (node.type === "script") {
+      lastScriptLanguage = node.language;
+      persistScriptLanguagePreference(lastScriptLanguage);
+    }
+    const shortcutId = $("#node-shortcut-id").value.trim();
+    if (!/^[A-Za-z0-9_-]{0,80}$/.test(shortcutId) || doc.nodes.some((candidate) => candidate.id !== node.id && shortcutId && candidate.shortcutId === shortcutId)) {
+      showToast(t("shortcut.idInvalid"));
+      return;
+    }
+    node.shortcutId = shortcutId;
     node.pinned = $("#node-pinned").checked;
     node.collapsed = node.type === "group" && $("#node-collapsed").checked;
     node.updatedAt = now();
@@ -2816,12 +3345,32 @@ try {
       });
     }
   }
+  function updateSnapToggle() {
+    const button = $("#snap-toggle");
+    if (!button) return;
+    const enabled = Boolean(doc.settings?.snapToGrid);
+    button.setAttribute("aria-pressed", String(enabled));
+    button.classList.toggle("active", enabled);
+    button.title = `${t("settings.snapDescription")} · Ctrl+U`;
+  }
+  function toggleSnap() {
+    doc.settings.snapToGrid = !doc.settings.snapToGrid;
+    updateSnapToggle();
+    saveSoon();
+  }
+  $("#snap-toggle").title = `${t("settings.snapDescription")} · Ctrl+U`;
+  $("#snap-toggle").addEventListener("click", toggleSnap);
+  $("#about-button").addEventListener("click", () => { $("#about-dialog").showModal(); });
+  $("#about-close").addEventListener("click", () => $("#about-dialog").close());
+  $("#about-done").addEventListener("click", () => $("#about-dialog").close());
+  $(".about-tabs").addEventListener("click", (event) => { const b=event.target.closest("[data-about-tab]"); if (!b) return; $$('[data-about-tab]').forEach((tab) => { const active=tab===b; tab.setAttribute("aria-selected",String(active)); $(`#about-panel-${tab.dataset.aboutTab}`).hidden=!active; }); });
   $("#settings-button").addEventListener("click", () => {
     themeBeforeSettings = { ...themeState };
     skinPreferencesBeforeSettings = copySkinPreferences(skinPreferences);
     $("#skin-setting").value = themeState.skin;
     $("#appearance-setting").value = themeState.mode;
     $("#grid-setting").value = doc.settings.grid || "dots";
+    $("#snap-setting").checked = Boolean(doc.settings.snapToGrid);
     $("#zoom-limit-setting").value = doc.settings.zoomMax || 1.8;
     $("#connection-curve-setting").value = connectionPreferences().curve;
     $("#connection-line-setting").value = connectionPreferences().line;
@@ -2858,6 +3407,8 @@ try {
     }
     doc.settings.theme = themeState.mode;
     doc.settings.grid = $("#grid-setting").value;
+    doc.settings.snapToGrid = $("#snap-setting").checked;
+    updateSnapToggle();
     doc.settings.zoomMax = Number($("#zoom-limit-setting").value) || 1.8;
     doc.settings.connectionCurve = $("#connection-curve-setting").value;
     doc.settings.connectionLine = $("#connection-line-setting").value;
@@ -2889,6 +3440,7 @@ try {
   });
   $("#export-close").addEventListener("click", () => $("#export-dialog").close());
   $("#export-json-button").addEventListener("click", () => saveManualBackup());
+  $("#export-html-button").addEventListener("click", () => downloadProjectLauncher(doc));
   $("#export-markdown-button").addEventListener("click", () => exportMarkdown());
   $("#export-image-download").addEventListener("click", () => {
     const dialog = $("#export-dialog");
@@ -2972,7 +3524,9 @@ try {
     $("#workspace-name").value = doc.meta.workspace || "Meu projeto";
     $("#workspace-dialog").close();
     $("#storage-recovery-banner").hidden = true;
-    render(); await updateStorageStatus(); await inspectLinkedFile();
+    render();
+    if (location.hash && !location.hash.startsWith("#project=")) openNodeByReference(location.hash);
+    await updateStorageStatus(); await inspectLinkedFile();
   }
   async function inspectLinkedFile() {
     if (!storageBootstrap || !activeWorkspaceRecord?.fileHandleId) return;
@@ -2994,6 +3548,48 @@ try {
         await saveNow(); await inspectLinkedFile();
       } catch (error) { if (error.name !== "AbortError") showToast(error.message); }
     }
+  }
+  function downloadProjectLauncher(projectData) {
+    const data = JSON.stringify(projectData);
+    const bytes = btoa(unescape(encodeURIComponent(data)))
+      .replaceAll("=", "")
+      .replaceAll("+", "-")
+      .replaceAll("/", "_");
+
+    const url = `https://mrjuaumbr.github.io/Projectium/#project=${bytes}`;
+
+    const html = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Projectium project</title>
+<body>
+<p>Opening your project in Projectium…</p>
+<p>If you are not redirected, <a id="open" href="#">open it here</a>.</p>
+<script type="application/json" id="project-data">${data.replace(/</g, "\\u003c")}</script>
+<script>
+(function () {
+  const data = document.getElementById("project-data").textContent;
+  const bytes = btoa(unescape(encodeURIComponent(data)))
+    .replaceAll("=", "")
+    .replaceAll("+", "-")
+    .replaceAll("/", "_");
+  const url = "https://mrjuaumbr.github.io/Projectium/#project=" + bytes;
+  document.getElementById("open").href = url;
+  location.replace(url);
+})();
+<\/script>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: "text/html" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "open-project.html";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
   async function saveManualBackup() {
     try {
@@ -3076,7 +3672,14 @@ try {
   $("#conflict-cancel").addEventListener("click", () => $("#workspace-conflict-dialog").close());
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void WorkspaceStorage.flush().catch(() => {}); });
   window.addEventListener("pagehide", () => { void WorkspaceStorage.flush().catch(() => {}); });
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register(new URL("service-worker.js", import.meta.url)).catch(() => {});
+  async function consumeProjectDeepLink() {
+    const match=location.hash.match(/^#project=([A-Za-z0-9_-]+)$/); if(!match)return false;
+    try {
+      let encoded=match[1].replace(/-/g,"+").replace(/_/g,"/"); encoded += "=".repeat((4-encoded.length%4)%4); const raw=decodeURIComponent(escape(atob(encoded))); const parsed=JSON.parse(raw); const check=validateDocument(parsed,{allowOlder:true}); if(!check.ok) throw new Error(check.message);
+      const imported=normalizeDocument(parsed); const record=await WorkspaceStorage.saveAs(imported,imported.meta.workspace||"Projectium shared project"); history.replaceState(null,"",location.pathname+location.search); await activateWorkspace(record.id); showToast(t("import.deepLinkLoaded")); return true;
+    } catch(error) { history.replaceState(null,"",location.pathname+location.search); showToast(`${t("import.rejected")}: ${error.message}`); return false; }
+  }
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register(new URL("../../service-worker.js", import.meta.url)).catch(() => {});
   $("#edge-form").addEventListener("submit", (event) => {
     if (event.submitter && event.submitter.value !== "default") return;
     event.preventDefault();
@@ -3100,8 +3703,11 @@ try {
     { label: "Adicionar group", hint: "node", run: () => addNode("group") },
     { label: "Adicionar referência", hint: "node link url", run: () => addNode("reference") },
     { label: "Adicionar script", hint: "node code", run: () => addNode("script") },
+    { label: "Adicionar atalho", labelKey: "menu.addShortcut", hint: "node shortcut anchor", run: () => addNode("shortcut") },
     { label: "Add Todo List", labelKey: "menu.addTodo", hint: "node todo checklist list", run: () => addNode("todo") },
     { label: "Add Chart", labelKey: "menu.addChart", hint: "node chart pie bar line", run: () => addNode("chart") },
+    { label: "Add Contacts", labelKey: "menu.addContacts", hint: "node contacts links social", run: () => addNode("contacts") },
+    { label: "Add Datetime", labelKey: "menu.addDatetime", hint: "node date time clock", run: () => addNode("datetime") },
     { label: "Iniciar conexão", hint: "canvas", run: startConnect },
     { label: "Auto-layout", hint: "canvas", run: autoLayout },
     { label: "Centralizar seleção", hint: "canvas", run: () => centerOn() },
@@ -3595,6 +4201,15 @@ try {
   }
   document.addEventListener("keydown", (event) => {
     if (storageReadOnly && ((event.metaKey || event.ctrlKey) || ["Delete", "Backspace"].includes(event.key))) { event.preventDefault(); return; }
+    const editingText = Boolean(event.target.closest?.("input, textarea, select, [contenteditable='true']"));
+    if (!editingText && (event.metaKey || event.ctrlKey)) {
+      const key = event.key.toLowerCase();
+      if (key === "u") { event.preventDefault(); toggleSnap(); return; }
+      if ((key === "y" || (key === "z" && event.shiftKey))) { event.preventDefault(); redo(); return; }
+      if (key === "c" && copySelectedNodes()) { event.preventDefault(); return; }
+      if (key === "x" && clipboardSelection().nodes.length) { event.preventDefault(); cutSelectedNodes(); return; }
+      if (key === "v" && nodeClipboard?.nodes.length) { event.preventDefault(); pasteNodes(); return; }
+    }
     if (event.key === "Escape" && !contextMenu.hidden) {
       closeContextMenu({ returnFocus: true });
       return;
@@ -3647,10 +4262,14 @@ try {
   document.addEventListener("keyup", (event) => {
     if (event.code === "Space") canvas.classList.remove("space-pan");
   });
+  [["#undo-button","Ctrl/⌘+Z"],["#connect-button","Ctrl/⌘+Space"],["#snap-toggle","Ctrl+U"],["#export-button","JSON / HTML export"]].forEach(([sel,hint])=>{const el=$(sel);if(el)el.title=`${el.title ? el.title+" · " : ""}${hint}`;});
   canvas.dataset.grid = doc.settings.grid || "dots";
+  updateSnapToggle();
   applyPanelPreferences();
   applyThemeState(themeState, { persist: true });
   persistSkinPreferences(skinPreferences);
   $("#workspace-name").value = doc.meta.workspace || "Meu projeto";
-  loadLocale();
+  loadLocale().then(() => { if (location.hash.startsWith("#project=")) void consumeProjectDeepLink(); });
+  // Update clock nodes without repainting the whole graph more than once per minute.
+  setInterval(() => { const clockNodes=visibleNodes().filter((n)=>n.type==="datetime"); if(clockNodes.length) clockNodes.forEach((n)=>{const e=$(`.node[data-id="${CSS.escape(n.id)}"] .node-content`);if(e)renderNodeContent(n,e);}); }, 30_000);
 })();

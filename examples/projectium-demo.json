@@ -2,7 +2,7 @@
   "format": "projectium",
   "version": 1,
   "meta": {
-    "workspace": "Projectium Demo - Product Launch",
+    "workspace": "Projectium v2 Demo - Product Launch",
     "createdAt": "2026-11-28T14:00:00.000Z",
     "updatedAt": "2026-11-28T14:10:58.108Z"
   },
@@ -14,7 +14,8 @@
   "settings": {
     "theme": "dark",
     "connectionCurve": "orthogonal",
-    "connectionLine": "dotted"
+    "connectionLine": "dotted",
+    "snapToGrid": true
   },
   "nodes": [
     {
@@ -77,9 +78,21 @@
       "type": "task",
       "title": "Define the first release scope",
       "subtasks": [
-        { "id": "subtask-scope-audience", "text": "Choose the first target audience", "completed": true },
-        { "id": "subtask-scope-feature", "text": "Select the smallest useful feature set", "completed": false },
-        { "id": "subtask-scope-metric", "text": "Write down one success metric", "completed": false }
+        {
+          "id": "subtask-scope-audience",
+          "text": "Choose the first target audience",
+          "completed": true
+        },
+        {
+          "id": "subtask-scope-feature",
+          "text": "Select the smallest useful feature set",
+          "completed": false
+        },
+        {
+          "id": "subtask-scope-metric",
+          "text": "Write down one success metric",
+          "completed": false
+        }
       ]
     },
     {
@@ -205,7 +218,7 @@
     {
       "completedAt": null,
       "content": "",
-      "description": "Reference for keeping the small URL helper modular and easy to reuse.",
+      "description": "Reference for keeping the small reusable URL helper.",
       "items": [],
       "x": 440,
       "y": 220,
@@ -327,10 +340,22 @@
       "chart": {
         "type": "bar",
         "data": [
-          { "label": "Newsletter", "value": 42 },
-          { "label": "Community", "value": 28 },
-          { "label": "Search", "value": 19 },
-          { "label": "Other", "value": 11 }
+          {
+            "label": "Newsletter",
+            "value": 42
+          },
+          {
+            "label": "Community",
+            "value": 28
+          },
+          {
+            "label": "Search",
+            "value": 19
+          },
+          {
+            "label": "Other",
+            "value": 11
+          }
         ]
       },
       "x": 1330,
@@ -344,7 +369,10 @@
       "language": "javascript",
       "pinned": false,
       "collapsed": false,
-      "ports": { "inputs": [], "outputs": [] },
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
       "fields": {},
       "parentGroupId": null,
       "status": "",
@@ -354,6 +382,143 @@
       "id": "chart-signups-by-channel",
       "type": "chart",
       "title": "Signups by channel"
+    },
+    {
+      "completedAt": null,
+      "content": "",
+      "description": "YouTube embed. Paste a YouTube, Google Drive, or GitHub hosted media URL and choose Video / web embed in the inspector.",
+      "items": [],
+      "subtasks": [],
+      "x": 1770,
+      "y": 180,
+      "category": "Media",
+      "icon": "fa-photo-film",
+      "accentColor": "#45d7cf",
+      "width": 360,
+      "height": 240,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 10,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "media-youtube-launch",
+      "type": "media",
+      "title": "Launch video",
+      "mediaKind": "embed",
+      "mediaUrl": "https://www.youtube.com/watch?v=E4WlUXrJgy4"
+    },
+    {
+      "completedAt": null,
+      "content": "",
+      "description": "Quick links to collaborators and project channels.",
+      "items": [],
+      "subtasks": [],
+      "x": 1770,
+      "y": 470,
+      "category": "People",
+      "icon": "fa-address-book",
+      "accentColor": "#45d7cf",
+      "width": 360,
+      "height": 240,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 10,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "contacts-launch-team",
+      "type": "contacts",
+      "title": "Launch team contacts",
+      "contactEntries": [
+        {
+          "service": "GitHub",
+          "label": "Source repository",
+          "url": "https://github.com/mrjuaumbr/Projectium"
+        },
+        {
+          "service": "YouTube",
+          "label": "YouTube",
+          "url": "https://www.youtube.com/@mrjuaumbr"
+        },
+        {
+          "service": "Discord",
+          "label": "Discord community",
+          "url": "https://discord.gg/fb84sHDX7R"
+        }
+      ]
+    },
+    {
+      "completedAt": null,
+      "content": "",
+      "description": "Date and time can be changed in the inspector.",
+      "items": [],
+      "subtasks": [],
+      "x": 1770,
+      "y": 740,
+      "category": "Planning",
+      "icon": "fa-calendar-days",
+      "accentColor": "#45d7cf",
+      "width": 360,
+      "height": 240,
+      "url": "",
+      "language": "javascript",
+      "pinned": false,
+      "collapsed": false,
+      "ports": {
+        "inputs": [],
+        "outputs": []
+      },
+      "fields": {},
+      "parentGroupId": null,
+      "status": "",
+      "zIndex": 10,
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-28T14:00:00.000Z",
+      "id": "datetime-launch-review",
+      "type": "datetime",
+      "title": "Next review",
+      "dateFormat": "dmy",
+      "showTime": true,
+      "timeFormat": "24",
+      "datetimeMode": "custom",
+      "datetimeValue": "2026-12-02T14:00",
+      "showDate": true
+    },
+    {
+      "id": "shortcut-launch-quick-links",
+      "type": "shortcut",
+      "title": "Launch quick links",
+      "category": "Navigation",
+      "icon": "fa-arrow-up-right-from-square",
+      "accentColor": "#8b7bff",
+      "x": 2190,
+      "y": 740,
+      "width": 300,
+      "height": 170,
+      "shortcutId": "launch-quick-links",
+      "shortcutTargets": [
+        "datetime-launch-review",
+        "chart-signups-by-channel"
+      ],
+      "createdAt": "2026-11-28T14:00:00.000Z",
+      "updatedAt": "2026-11-29T13:20:00.000Z"
     }
   ],
   "edges": [
