@@ -225,6 +225,24 @@ try {
   const canvas = $("#canvas");
   const transform = $("#canvas-transform");
   const edgeLayer = $("#edge-layer");
+  const PROJECTIUM_BASE_URL = "https://mrjuaumbr.github.io/Projectium/";
+  const MAX_SHARE_URL_LENGTH = 60000;
+  let lastCanvasPointer = null;
+  let commandPaletteWorldPosition = null;
+  canvas.addEventListener("pointermove", (event) => {
+    lastCanvasPointer = { x: event.clientX, y: event.clientY };
+  }, { passive: true });
+  canvas.addEventListener("pointerdown", (event) => {
+    lastCanvasPointer = { x: event.clientX, y: event.clientY };
+  }, { passive: true });
+  function worldPositionFromClient(point) {
+    const rect = canvas.getBoundingClientRect();
+    const zoom = Math.max(0.1, Number(doc.viewport.zoom) || 1);
+    return {
+      x: (point.x - rect.left - (Number(doc.viewport.x) || 0)) / zoom,
+      y: (point.y - rect.top - (Number(doc.viewport.y) || 0)) / zoom,
+    };
+  }
   async function loadLocale() {
     try {
       const response = await fetch(`locales/${locale}.json`);
@@ -1894,10 +1912,10 @@ try {
       dash: connectionDash("depends", prefs.line),
     };
   }
-  function addNode(type) {
+  function addNode(type, positionOverride = null) {
     if (storageReadOnly) return;
     if (!NODE_TYPES.includes(type)) return;
-    const position = findOpenNodePosition(type);
+    const position = positionOverride || findOpenNodePosition(type);
     const title = t(`node.new.${type}`);
     const dimensions = nodeDimensions(type);
     const node = {
@@ -3441,6 +3459,7 @@ try {
   $("#export-close").addEventListener("click", () => $("#export-dialog").close());
   $("#export-json-button").addEventListener("click", () => saveManualBackup());
   $("#export-html-button").addEventListener("click", () => downloadProjectLauncher(doc));
+  $("#export-link-button").addEventListener("click", () => copyProjectShareLink(doc));
   $("#export-markdown-button").addEventListener("click", () => exportMarkdown());
   $("#export-image-download").addEventListener("click", () => {
     const dialog = $("#export-dialog");
@@ -3459,16 +3478,37 @@ try {
     () => ($("#blocking-banner").hidden = true),
   );
   $("#import-button").addEventListener("click", () => $("#file-input").click());
+  async function parseProjectFile(file) {
+    const isHtml = /\.html?$/i.test(file.name || "") || file.type === "text/html";
+    if (!isHtml) {
+      const parsed = JSON.parse(await file.text());
+      const checked = validateDocument(parsed, { allowOlder: true });
+      if (!checked.ok) throw new Error(checked.message);
+      return normalizeDocument(parsed);
+    }
+    const htmlDocument = new DOMParser().parseFromString(await file.text(), "text/html");
+    const generator = htmlDocument.querySelector('meta[name="generator"]')?.content;
+    const marker = htmlDocument.querySelector('meta[name="projectium-export"]')?.content;
+    const metadataWorkspaceName = htmlDocument.querySelector('meta[name="projectium-workspace"]')?.content;
+    const payloadElement = htmlDocument.querySelector('script#projectium-workspace-data[type="application/json"]');
+    if (generator !== "Projectium" || marker !== "projectium-workspace-v1" || !payloadElement) throw new Error(t("import.invalidProjectHtml"));
+    let payload;
+    try { payload = JSON.parse(payloadElement.textContent || ""); }
+    catch { throw new Error(t("import.invalidProjectHtml")); }
+    if (payload?.format !== "projectium-html-export" || payload.version !== 1 || typeof payload.workspaceName !== "string" || !payload.workspaceName.trim() || payload.project?.meta?.workspace !== payload.workspaceName || metadataWorkspaceName !== payload.workspaceName) {
+      throw new Error(t("import.invalidProjectHtml"));
+    }
+    const checked = validateDocument(payload.project, { allowOlder: true });
+    if (!checked.ok) throw new Error(checked.message);
+    return normalizeDocument(payload.project);
+  }
   $("#file-input").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     if (!file) return;
     if (storageReadOnly) { showToast(t("storage.readOnly")); event.target.value = ""; return; }
     try {
-      const parsed = JSON.parse(await file.text());
-      const checked = validateDocument(parsed, { allowOlder: true });
-      if (!checked.ok) throw new Error(checked.message);
+      const imported = await parseProjectFile(file);
       exportDocument("projectium-before-import");
-      const imported = normalizeDocument(parsed);
       if (
         window.confirm(
           "Clique em OK para substituir o workspace atual. Clique em Cancelar para mesclar o arquivo importado.",
@@ -3550,46 +3590,70 @@ try {
     }
   }
   function downloadProjectLauncher(projectData) {
-    const data = JSON.stringify(projectData);
-    const bytes = btoa(unescape(encodeURIComponent(data)))
-      .replaceAll("=", "")
-      .replaceAll("+", "-")
-      .replaceAll("/", "_");
-
-    const url = `https://mrjuaumbr.github.io/Projectium/#project=${bytes}`;
-
+    const workspaceName = String(projectData.meta?.workspace || "Projectium workspace");
+    const payload = { format: "projectium-html-export", version: 1, workspaceName, project: projectData };
+    const payloadJson = JSON.stringify(payload);
+    const safeJson = payloadJson.replace(/</g, "\\u003c");
+    const escapedTitle = workspaceName.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+    const fileName = `${workspaceName.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "Projectium"}.html`;
     const html = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Open Projectium project</title>
+<meta name="generator" content="Projectium">
+<meta name="projectium-export" content="projectium-workspace-v1">
+<meta name="projectium-workspace" content="${escapedTitle}">
+<title>${escapedTitle} — Projectium</title>
 <body>
-<p>Opening your project in Projectium…</p>
+<h1>${escapedTitle}</h1>
+<p>Opening this Projectium workspace…</p>
 <p>If you are not redirected, <a id="open" href="#">open it here</a>.</p>
-<script type="application/json" id="project-data">${data.replace(/</g, "\\u003c")}</script>
+<script type="application/json" id="projectium-workspace-data">${safeJson}</script>
 <script>
 (function () {
-  const data = document.getElementById("project-data").textContent;
-  const bytes = btoa(unescape(encodeURIComponent(data)))
+  const payload = JSON.parse(document.getElementById("projectium-workspace-data").textContent);
+  if (document.querySelector('meta[name="generator"]')?.content !== "Projectium" || document.querySelector('meta[name="projectium-export"]')?.content !== "projectium-workspace-v1" || payload.format !== "projectium-html-export" || payload.version !== 1) return;
+  const bytes = btoa(unescape(encodeURIComponent(JSON.stringify(payload.project))))
     .replaceAll("=", "")
     .replaceAll("+", "-")
     .replaceAll("/", "_");
-  const url = "https://mrjuaumbr.github.io/Projectium/#project=" + bytes;
+  const url = ${JSON.stringify(PROJECTIUM_BASE_URL)} + "#project=" + bytes;
+  if (url.length > ${MAX_SHARE_URL_LENGTH}) {
+    document.getElementById("open").textContent = "This workspace is too large to open from a link. Open Projectium and import this HTML file instead.";
+    return;
+  }
   document.getElementById("open").href = url;
   location.replace(url);
 })();
-<\/script>
+</script>
 </body>
 </html>`;
 
     const blob = new Blob([html], { type: "text/html" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "open-project.html";
+    link.download = fileName;
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    showToast(t("export.launcherDone"));
+  }
+  async function copyProjectShareLink(projectData) {
+    const data = JSON.stringify(projectData);
+    const bytes = btoa(unescape(encodeURIComponent(data))).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+    const url = `${PROJECTIUM_BASE_URL}#project=${bytes}`;
+    if (url.length > MAX_SHARE_URL_LENGTH) { showToast(t("export.launcherTooLarge")); return; }
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const input = document.createElement("textarea");
+      input.value = url; input.style.position = "fixed"; input.style.opacity = "0";
+      document.body.appendChild(input); input.select();
+      const copied = document.execCommand("copy"); input.remove();
+      if (!copied) { showToast(t("export.linkCopyFailed")); return; }
+    }
+    showToast(t("export.linkCopied"));
   }
   async function saveManualBackup() {
     try {
@@ -3631,8 +3695,7 @@ try {
   $("#workspace-file-input").addEventListener("change", async (event) => {
     const file = event.target.files?.[0]; if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text()); const checked = validateDocument(parsed, { allowOlder: true }); if (!checked.ok) throw new Error(checked.message);
-      const imported = normalizeDocument(parsed);
+      const imported = await parseProjectFile(file);
       if (workspaceFileMode === "open") { const record = await WorkspaceStorage.saveAs(imported, imported.meta.workspace || file.name); await activateWorkspace(record.id); }
       else { const report = mergeDocument(imported); if (report.nodes || report.edges) { saveSoon(); render(); } showToast(t("import.mergeReport").replace("{nodes}", report.nodes).replace("{edges}", report.edges).replace("{skipped}", report.skipped)); }
     } catch (error) { showToast(`${t("import.rejected")}: ${error.message}`); }
@@ -3675,6 +3738,7 @@ try {
   async function consumeProjectDeepLink() {
     const match=location.hash.match(/^#project=([A-Za-z0-9_-]+)$/); if(!match)return false;
     try {
+      if (match[1].length > MAX_SHARE_URL_LENGTH) throw new Error(t("export.launcherTooLarge"));
       let encoded=match[1].replace(/-/g,"+").replace(/_/g,"/"); encoded += "=".repeat((4-encoded.length%4)%4); const raw=decodeURIComponent(escape(atob(encoded))); const parsed=JSON.parse(raw); const check=validateDocument(parsed,{allowOlder:true}); if(!check.ok) throw new Error(check.message);
       const imported=normalizeDocument(parsed); const record=await WorkspaceStorage.saveAs(imported,imported.meta.workspace||"Projectium shared project"); history.replaceState(null,"",location.pathname+location.search); await activateWorkspace(record.id); showToast(t("import.deepLinkLoaded")); return true;
     } catch(error) { history.replaceState(null,"",location.pathname+location.search); showToast(`${t("import.rejected")}: ${error.message}`); return false; }
@@ -3697,17 +3761,23 @@ try {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && connectMode && !$("#edge-dialog").open) cancelConnect();
   });
+  function addNodeFromCommandPalette(type) {
+    const size = nodeDimensions(type);
+    addNode(type, commandPaletteWorldPosition
+      ? { x: commandPaletteWorldPosition.x - size.width / 2, y: commandPaletteWorldPosition.y - size.height / 2 }
+      : null);
+  }
   const commandItems = [
-    { label: "Adicionar task", hint: "node", run: () => addNode("task") },
-    { label: "Adicionar note", hint: "node", run: () => addNode("note") },
-    { label: "Adicionar group", hint: "node", run: () => addNode("group") },
-    { label: "Adicionar referência", hint: "node link url", run: () => addNode("reference") },
-    { label: "Adicionar script", hint: "node code", run: () => addNode("script") },
-    { label: "Adicionar atalho", labelKey: "menu.addShortcut", hint: "node shortcut anchor", run: () => addNode("shortcut") },
-    { label: "Add Todo List", labelKey: "menu.addTodo", hint: "node todo checklist list", run: () => addNode("todo") },
-    { label: "Add Chart", labelKey: "menu.addChart", hint: "node chart pie bar line", run: () => addNode("chart") },
-    { label: "Add Contacts", labelKey: "menu.addContacts", hint: "node contacts links social", run: () => addNode("contacts") },
-    { label: "Add Datetime", labelKey: "menu.addDatetime", hint: "node date time clock", run: () => addNode("datetime") },
+    { label: "Adicionar task", hint: "node", run: () => addNodeFromCommandPalette("task") },
+    { label: "Adicionar note", hint: "node", run: () => addNodeFromCommandPalette("note") },
+    { label: "Adicionar group", hint: "node", run: () => addNodeFromCommandPalette("group") },
+    { label: "Adicionar referência", hint: "node link url", run: () => addNodeFromCommandPalette("reference") },
+    { label: "Adicionar script", hint: "node code", run: () => addNodeFromCommandPalette("script") },
+    { label: "Adicionar atalho", labelKey: "menu.addShortcut", hint: "node shortcut anchor", run: () => addNodeFromCommandPalette("shortcut") },
+    { label: "Add Todo List", labelKey: "menu.addTodo", hint: "node todo checklist list", run: () => addNodeFromCommandPalette("todo") },
+    { label: "Add Chart", labelKey: "menu.addChart", hint: "node chart pie bar line", run: () => addNodeFromCommandPalette("chart") },
+    { label: "Add Contacts", labelKey: "menu.addContacts", hint: "node contacts links social", run: () => addNodeFromCommandPalette("contacts") },
+    { label: "Add Datetime", labelKey: "menu.addDatetime", hint: "node date time clock", run: () => addNodeFromCommandPalette("datetime") },
     { label: "Iniciar conexão", hint: "canvas", run: startConnect },
     { label: "Auto-layout", hint: "canvas", run: autoLayout },
     { label: "Centralizar seleção", hint: "canvas", run: () => centerOn() },
@@ -3716,6 +3786,11 @@ try {
   const commandLabel = (item) => item.labelKey ? t(item.labelKey) : item.label;
   function openCommandPalette() {
     const dialog = $("#command-palette");
+    const rect = canvas.getBoundingClientRect();
+    const point = lastCanvasPointer && lastCanvasPointer.x >= rect.left && lastCanvasPointer.x <= rect.right && lastCanvasPointer.y >= rect.top && lastCanvasPointer.y <= rect.bottom
+      ? lastCanvasPointer
+      : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    commandPaletteWorldPosition = worldPositionFromClient(point);
     dialog.showModal();
     $("#command-search").value = "";
     activeCommandIndex = 0;

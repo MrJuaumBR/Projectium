@@ -1,4 +1,4 @@
-const CACHE_NAME = "projectium-shell-v10";
+const CACHE_NAME = "projectium-shell-v11";
 const APP_SHELL_FILES = [
   "./",
   "./index.html",

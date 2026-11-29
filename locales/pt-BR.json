@@ -234,8 +234,8 @@
   "workspace.selectLabel": "Workspaces disponíveis",
   "workspace.newBrowser": "Criar workspace no navegador",
   "workspace.newFile": "Criar workspace em arquivo vinculado",
-  "workspace.openJson": "Abrir JSON do workspace",
-  "workspace.importMerge": "Mesclar JSON ao workspace atual",
+  "workspace.openJson": "Abrir arquivo Projectium (JSON ou HTML)",
+  "workspace.importMerge": "Mesclar arquivo JSON ou HTML do Projectium",
   "workspace.continue": "Continuar",
   "workspace.cancel": "Cancelar",
   "workspace.done": "Concluir",
@@ -331,7 +331,7 @@
   "datetime.24h": "24 horas",
   "datetime.12h": "12 horas",
   "export.launcherDownload": "Baixar HTML que abre o projeto",
-  "export.launcherHint": "Este arquivo HTML contém o projeto e o abre no site publicado do Projectium.",
+  "export.launcherHint": "O HTML contém um workspace Projectium validável e pode ser reaberto pelo Projectium. Também abre o projeto no app publicado.",
   "export.launcherDone": "HTML do projeto baixado.",
   "keyboard.hints": "Ctrl+U ativa/desativa o encaixe na grade. Ctrl/⌘+Space abre comandos; Ctrl/⌘+Z desfaz; Ctrl/⌘+C/X/V copia, recorta e cola.",
   "node.new.contacts": "Novos contatos",
@@ -344,5 +344,10 @@
   "keyboard.undo": "desfaz a última alteração",
   "keyboard.clipboard": "copia, recorta ou cola os nodes selecionados",
   "keyboard.snap": "ativa/desativa o encaixe na grade",
-  "keyboard.openEditor": "Dê duplo clique em um node para editá-lo."
+  "keyboard.openEditor": "Dê duplo clique em um node para editá-lo.",
+  "export.linkButton": "Copiar link de compartilhamento",
+  "export.linkHint": "O link contém este workspace. Quem tiver o link poderá visualizar e importar uma cópia.",
+  "export.linkCopied": "Link do projeto copiado para a área de transferência.",
+  "export.linkCopyFailed": "Não foi possível copiar o link. Verifique a permissão da área de transferência e tente novamente.",
+  "import.invalidProjectHtml": "Este arquivo não é uma exportação HTML válida de um workspace Projectium."
 }

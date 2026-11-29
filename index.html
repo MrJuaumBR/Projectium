@@ -114,7 +114,7 @@
         <input
           id="file-input"
           type="file"
-          accept="application/json,.json"
+          accept="application/json,.json,text/html,.html,.htm"
           hidden
         />
       </div>
@@ -611,10 +611,10 @@
           <button id="workspace-new-file" class="button ghost" type="button"><i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i><span data-i18n="workspace.newFile">Create linked file workspace</span></button>
         </div>
         <div class="workspace-choice-grid">
-          <button id="workspace-open-json" class="button ghost" type="button"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="workspace.openJson">Open workspace JSON</span></button>
-          <button id="workspace-import-merge" class="button ghost" type="button"><i class="fa-solid fa-code-merge" aria-hidden="true"></i><span data-i18n="workspace.importMerge">Merge JSON into current workspace</span></button>
+          <button id="workspace-open-json" class="button ghost" type="button"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="workspace.openJson">Open Projectium file (JSON or HTML)</span></button>
+          <button id="workspace-import-merge" class="button ghost" type="button"><i class="fa-solid fa-code-merge" aria-hidden="true"></i><span data-i18n="workspace.importMerge">Merge a JSON or Projectium HTML file</span></button>
         </div>
-        <input id="workspace-file-input" type="file" accept="application/json,.json" hidden />
+        <input id="workspace-file-input" type="file" accept="application/json,.json,text/html,.html,.htm" hidden />
         <section id="storage-risk-copy" class="storage-risk-copy" role="note" aria-labelledby="storage-risk-heading">
           <h3 id="storage-risk-heading" data-i18n="storage.riskTitle">Know where your work lives</h3>
           <p data-i18n="storage.riskIntro">Browser-managed workspace data can be removed when site data is cleared, in private browsing, or under storage pressure.</p>
@@ -781,8 +781,9 @@
         </div>
         <section id="export-panel-json" class="export-panel" role="tabpanel" aria-labelledby="export-tab-json">
           <p data-i18n="export.jsonDescription">Download the editable Projectium workspace file.</p>
-          <div class="modal-actions"><button id="export-json-button" class="button primary" type="button" data-i18n="export.jsonDownload">Download project JSON</button><button id="export-html-button" class="button ghost" type="button" data-i18n="export.launcherDownload">Download self-opening HTML</button></div>
-          <p class="field-hint" data-i18n="export.launcherHint">The HTML file contains this project and opens it in the published Projectium website.</p>
+          <div class="modal-actions"><button id="export-json-button" class="button primary" type="button" data-i18n="export.jsonDownload">Download project JSON</button><button id="export-html-button" class="button ghost" type="button" data-i18n="export.launcherDownload">Download self-opening HTML</button><button id="export-link-button" class="button ghost" type="button" data-i18n="export.linkButton">Copy share link</button></div>
+          <p class="field-hint" data-i18n="export.launcherHint">The HTML contains a verifiable Projectium workspace and can be reopened from Projectium. It also opens the project in the published app.</p>
+          <p class="field-hint" data-i18n="export.linkHint">The link contains the workspace data. Anyone with the link can view and import a copy.</p>
         </section>
         <section id="export-panel-image" class="export-panel" role="tabpanel" aria-labelledby="export-tab-image" hidden>
           <fieldset class="export-filter-options">

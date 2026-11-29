@@ -234,8 +234,8 @@
   "workspace.selectLabel": "Available workspaces",
   "workspace.newBrowser": "Create browser workspace",
   "workspace.newFile": "Create linked file workspace",
-  "workspace.openJson": "Open workspace JSON",
-  "workspace.importMerge": "Merge JSON into current workspace",
+  "workspace.openJson": "Open Projectium file (JSON or HTML)",
+  "workspace.importMerge": "Merge a JSON or Projectium HTML file",
   "workspace.continue": "Continue",
   "workspace.cancel": "Cancel",
   "workspace.done": "Done",
@@ -331,7 +331,7 @@
   "datetime.24h": "24-hour",
   "datetime.12h": "12-hour",
   "export.launcherDownload": "Download self-opening HTML",
-  "export.launcherHint": "This HTML file contains your project and opens it on the published Projectium website.",
+  "export.launcherHint": "The HTML contains a verifiable Projectium workspace and can be reopened from Projectium. It also opens the project in the published app.",
   "export.launcherDone": "Self-opening project HTML downloaded.",
   "keyboard.hints": "Ctrl+U toggles snap to grid. Ctrl/⌘+Space opens commands; Ctrl/⌘+Z undoes; Ctrl/⌘+C/X/V copy, cut, and paste.",
   "node.new.contacts": "New contacts",
@@ -344,5 +344,10 @@
   "keyboard.undo": "undoes the last change",
   "keyboard.clipboard": "copies, cuts, or pastes selected nodes",
   "keyboard.snap": "toggles snap to grid",
-  "keyboard.openEditor": "Double-click a node to edit it."
+  "keyboard.openEditor": "Double-click a node to edit it.",
+  "export.linkButton": "Copy share link",
+  "export.linkHint": "The link contains this workspace. Anyone with the link can view and import a copy.",
+  "export.linkCopied": "Project link copied to the clipboard.",
+  "export.linkCopyFailed": "Could not copy the link. Check clipboard permissions and try again.",
+  "import.invalidProjectHtml": "This is not a valid Projectium workspace HTML export."
 }
