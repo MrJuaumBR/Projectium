@@ -483,6 +483,39 @@ try {
     const lines = String(value ?? "").replace(/\r\n?/g, "\n").split("\n");
     const isBlockStart = (line) => /^\s{0,3}(?:#{1,6}\s|```|~~~|>\s?|[-*+]\s+|\d+[.)]\s+|(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(line);
     let index = 0;
+    const appendCodeBlock = (target, codeLines) => {
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.textContent = codeLines.join("\n");
+      pre.appendChild(code); target.appendChild(pre);
+    };
+    const parseList = (baseIndent, ordered) => {
+      const list = document.createElement(ordered ? "ol" : "ul");
+      while (index < lines.length) {
+        const match = lines[index].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+        const indent = match ? match[1].replace(/\t/g, "    ").length : -1;
+        if (!match || indent !== baseIndent || /^\d/.test(match[2]) !== ordered) break;
+        const item = document.createElement("li");
+        appendMarkdownInline(item, match[3]);
+        index += 1;
+        while (index < lines.length && lines[index].trim()) {
+          const nested = lines[index].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+          if (nested) {
+            const nestedIndent = nested[1].replace(/\t/g, "    ").length;
+            if (nestedIndent <= baseIndent) break;
+            item.appendChild(parseList(nestedIndent, /^\d/.test(nested[2])));
+          } else {
+            const continuation = lines[index].match(/^(\s+)(.*)$/);
+            if (!continuation || continuation[1].replace(/\t/g, "    ").length <= baseIndent) break;
+            item.appendChild(document.createElement("br"));
+            appendMarkdownInline(item, continuation[2]);
+            index += 1;
+          }
+        }
+        list.appendChild(item);
+      }
+      return list;
+    };
     while (index < lines.length) {
       if (!lines[index].trim()) { index += 1; continue; }
       if (/^\s{0,3}(?:```|~~~)/.test(lines[index])) {
@@ -491,10 +524,21 @@ try {
         index += 1;
         while (index < lines.length && !new RegExp(`^\\s{0,3}${fence}`).test(lines[index])) codeLines.push(lines[index++]);
         if (index < lines.length) index += 1;
-        const pre = document.createElement("pre");
-        const code = document.createElement("code");
-        code.textContent = codeLines.join("\n");
-        pre.appendChild(code); container.appendChild(pre);
+        appendCodeBlock(container, codeLines);
+        continue;
+      }
+      const treeLine = (line) => /[├└]──|│/.test(line);
+      if (treeLine(lines[index]) || treeLine(lines[index + 1] || "")) {
+        const codeLines = [];
+        if (!treeLine(lines[index])) codeLines.push(lines[index++]);
+        while (index < lines.length && treeLine(lines[index])) codeLines.push(lines[index++]);
+        appendCodeBlock(container, codeLines);
+        continue;
+      }
+      if (/^(?: {4,}|\t)/.test(lines[index])) {
+        const codeLines = [];
+        while (index < lines.length && /^(?: {4,}|\t)/.test(lines[index])) codeLines.push(lines[index++].replace(/^(?: {4}|\t)/, ""));
+        appendCodeBlock(container, codeLines);
         continue;
       }
       const heading = lines[index].match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
@@ -515,18 +559,11 @@ try {
         }
         container.appendChild(quote); continue;
       }
-      const listMatch = lines[index].match(/^\s{0,3}([-*+]\s+|\d+[.)]\s+)(.*)$/);
+      const listMatch = lines[index].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
       if (listMatch) {
-        const ordered = /^\d/.test(listMatch[1]);
-        const list = document.createElement(ordered ? "ol" : "ul");
-        const itemPattern = ordered ? /^\s{0,3}\d+[.)]\s+(.*)$/ : /^\s{0,3}[-*+]\s+(.*)$/;
-        while (index < lines.length) {
-          const itemMatch = lines[index].match(itemPattern);
-          if (!itemMatch) break;
-          const item = document.createElement("li");
-          appendMarkdownInline(item, itemMatch[1]); list.appendChild(item); index += 1;
-        }
-        container.appendChild(list); continue;
+        const indent = listMatch[1].replace(/\t/g, "    ").length;
+        container.appendChild(parseList(indent, /^\d/.test(listMatch[2])));
+        continue;
       }
       const paragraphLines = [];
       while (index < lines.length && lines[index].trim() && (paragraphLines.length === 0 || !isBlockStart(lines[index]))) {
