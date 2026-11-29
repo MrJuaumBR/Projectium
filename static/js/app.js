@@ -8,6 +8,7 @@ import {
 } from "./theme.js";
 import * as WorkspaceStorage from "./workspace-storage.js";
 import "./projectium-core.js";
+import { getURLCharacterLimit } from "./utils.js";
 
 const ProjectiumCore = globalThis.ProjectiumCore;
 let storageBootstrap = null;
@@ -226,7 +227,7 @@ try {
   const transform = $("#canvas-transform");
   const edgeLayer = $("#edge-layer");
   const PROJECTIUM_BASE_URL = "https://mrjuaumbr.github.io/Projectium/";
-  const MAX_SHARE_URL_LENGTH = 60000;
+  const MAX_SHARE_URL_LENGTH = getURLCharacterLimit();
   let lastCanvasPointer = null;
   let commandPaletteWorldPosition = null;
   canvas.addEventListener("pointermove", (event) => {
