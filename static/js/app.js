@@ -10,6 +10,12 @@ import * as WorkspaceStorage from "./workspace-storage.js";
 import "./projectium-core.js";
 import { getURLCharacterLimit } from "./utils.js";
 
+const PROJECT_DATA = {
+  name: "Projectium", // Name, stays unchanged since its the project name
+  version: 3, // project version
+  revision: 1, // version revision, used to know when a bug is fixed, so it increases by one per small update
+};
+
 const ProjectiumCore = globalThis.ProjectiumCore;
 let storageBootstrap = null;
 let firstRunPersistenceResult = null;
@@ -110,6 +116,8 @@ try {
     ["yaml", "YAML"],
   ];
   const $ = (selector, root = document) => root.querySelector(selector);
+  $("#version-revision-span").textContent =
+    `v${PROJECT_DATA.version} - r${PROJECT_DATA.revision}`;
   const $$ = (selector, root = document) => [
     ...root.querySelectorAll(selector),
   ];
@@ -440,6 +448,7 @@ try {
     $("#language-select").value = locale;
     $("#settings-language").value = locale;
     updateSnapToggle();
+    refreshToolbarControlLabels();
   }
   const edgeGroup = $("#edge-group");
 
@@ -1164,24 +1173,29 @@ try {
         .filter((node) => node.type === "media")
         .map((node) => [node.id, node]),
     );
+    const keepDatetime = new Set(
+      renderedNodes.filter((node) => node.type === "datetime").map((node) => node.id),
+    );
     [...transform.children].forEach((element) => {
       const id = element.dataset.id;
+      if (element.id === "selection-frame") return;
       if (
         !id ||
-        !keepMedia.has(id) ||
-        element.__projectiumNodeRef !== keepMedia.get(id)
+        (!keepMedia.has(id) && !keepDatetime.has(id)) ||
+        (keepMedia.has(id) && element.__projectiumNodeRef !== keepMedia.get(id))
       )
         element.remove();
     });
     renderedNodes.forEach((node) => {
-      let element =
-        node.type === "media"
-          ? $(`.node.media[data-id="${CSS.escape(node.id)}"]`, transform)
-          : null;
-      if (element) updateMediaNodeElement(element, node);
+      let element = ["media", "datetime"].includes(node.type)
+        ? $(`.node.${node.type}[data-id="${CSS.escape(node.id)}"]`, transform)
+        : null;
+      if (element && node.type === "media") updateMediaNodeElement(element, node);
+      else if (element && node.type === "datetime") updateDatetimeNodeElement(element, node);
       else {
         element = createNodeElement(node);
-        if (node.type === "media") element.__projectiumNodeRef = node;
+        if (["media", "datetime"].includes(node.type)) element.__projectiumNodeRef = node;
+        if (node.type === "datetime") element.__datetimeSignature = datetimeSignature(node);
         transform.appendChild(element);
       }
       if (node.type === "group" && !node.collapsed) {
@@ -1198,6 +1212,16 @@ try {
         transform.appendChild(handle);
       }
     });
+    let selectionFrame = $("#selection-frame", transform);
+    if (!selectionFrame) { selectionFrame=document.createElement("div"); selectionFrame.id="selection-frame"; selectionFrame.className="selection-frame"; selectionFrame.setAttribute("aria-hidden","true"); transform.appendChild(selectionFrame); }
+    const selectedNodes = [...selectedIds].map(getNode).filter((node) => node && visible.has(node.id));
+    if (selectedNodes.length > 1) {
+      const left=Math.min(...selectedNodes.map((node)=>node.x));
+      const top=Math.min(...selectedNodes.map((node)=>node.y));
+      const right=Math.max(...selectedNodes.map((node)=>node.x+(node.width||nodeDimensions(node.type).width)));
+      const bottom=Math.max(...selectedNodes.map((node)=>node.y+(node.height||nodeDimensions(node.type).height)));
+      Object.assign(selectionFrame.style,{display:"block",left:`${left-10}px`,top:`${top-10}px`,width:`${right-left+20}px`,height:`${bottom-top+20}px`});
+    } else selectionFrame.style.display="none";
     applyReadOnlyControls();
     drawEdges(visible, bundles, portLayout.ports);
     const hasCycle = ProjectiumCore.hasDependencyCycle(doc.nodes, doc.edges);
@@ -1265,7 +1289,8 @@ try {
       ? node.icon
       : iconForType(node.type);
     const label = t(`node.type.${node.type}`).toUpperCase();
-    el.className = `node ${node.type}${selectedIds.has(node.id) ? " selected" : ""}${node.pinned ? " pinned" : ""}${node.collapsed ? " collapsed" : ""}`;
+    const alignAnchorId = document.querySelector("#align-dialog")?.open ? [...selectedIds][0] : null;
+    el.className = `node ${node.type}${selectedIds.has(node.id) ? " selected" : ""}${node.pinned ? " pinned" : ""}${node.collapsed ? " collapsed" : ""}${node.id === alignAnchorId ? " align-anchor" : ""}`;
     el.dataset.id = node.id;
     el.tabIndex = 0;
     el.setAttribute("role", "group");
@@ -1302,6 +1327,20 @@ try {
     $(".node-title", el).textContent = node.title || "Sem título";
     const content = $(".node-content", el);
     renderNodeContent(node, content);
+    if (node.type === "task" && !node.userResized) {
+      requestAnimationFrame(() => {
+        if (!el.isConnected) return;
+        const body = el.querySelector(".node-content");
+        if (!body) return;
+        // Grow only by actual clipped content; never add the already allocated height.
+        const overflow = body.scrollHeight - body.clientHeight;
+        if (overflow > 4) {
+          const base = Math.max(nodeDimensions("task").height, Number(node.height) || 0);
+          const next = Math.ceil(base + overflow + 4);
+          if (next > base) { node.height = next; el.style.height = `${next}px`; saveSoon(); }
+        }
+      });
+    }
     if (connectMode && connectSource === node.id)
       el.classList.add("connect-source");
     el.addEventListener("pointerdown", onNodePointerDown);
@@ -1416,6 +1455,26 @@ try {
     });
     return el;
   }
+  function datetimeSignature(node) {
+    return JSON.stringify([node.title,node.datetimeMode,node.datetimeValue,node.dateFormat,node.timeFormat,node.showDate,node.showTime]);
+  }
+  function updateDatetimeNodeElement(element, node) {
+    const alignAnchorId = document.querySelector("#align-dialog")?.open ? [...selectedIds][0] : null;
+    element.classList.toggle("selected", selectedIds.has(node.id));
+    element.classList.toggle("align-anchor", node.id === alignAnchorId);
+    element.setAttribute("aria-label", `${t("node.type.datetime").toUpperCase()}: ${node.title || t("node.untitled")}`);
+    element.style.width = `${node.width || 194}px`;
+    element.style.height = `${Math.max(96,node.height || nodeDimensions("datetime").height)}px`;
+    element.style.transform = `translate3d(${node.x}px,${node.y}px,0)`;
+    element.style.zIndex = String(node.zIndex || 0);
+    $(".node-title", element).textContent = node.title || t("node.untitled");
+    const signature = datetimeSignature(node);
+    if (element.__datetimeSignature !== signature) {
+      renderNodeContent(node, $(".node-content", element));
+      element.__datetimeSignature = signature;
+    }
+  }
+
   function updateMediaNodeElement(element, node) {
     element.__projectiumNodeRef = node;
     element.classList.toggle("selected", selectedIds.has(node.id));
@@ -1606,7 +1665,7 @@ try {
     );
     const height = clamp(
       panelPreferences.inspectorFloatHeight,
-      Math.min(320, maxHeight),
+      Math.min(560, maxHeight),
       maxHeight,
     );
     if (
@@ -1722,7 +1781,7 @@ try {
       Math.max(1, window.innerHeight - safeTop - bottomMargin),
     );
     const minWidth = Math.min(280, maxWidth);
-    const minHeight = Math.min(320, maxHeight);
+    const minHeight = Math.min(560, maxHeight);
     const width = Math.max(
       minWidth,
       Math.min(
@@ -3564,6 +3623,37 @@ try {
           if (row.children === undefined) delete row.children;
           return row;
         });
+
+    let pasteX = 0;
+    let pasteY = 0;
+    if (lastCanvasPointer) {
+      const worldPos = worldPositionFromClient(lastCanvasPointer);
+      pasteX = worldPos.x;
+      pasteY = worldPos.y;
+    } else {
+      // Fallback to the center of the screen if mouse hasn't moved on canvas
+      const rect = canvas.getBoundingClientRect();
+      const worldPos = worldPositionFromClient({
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2
+      });
+      pasteX = worldPos.x;
+      pasteY = worldPos.y;
+    }
+
+    // 2. Find the top-left most point of the copied nodes to keep their relative layout
+    let minX = Infinity;
+    let minY = Infinity;
+    nodeClipboard.nodes.forEach(n => {
+      minX = Math.min(minX, Number(n.x) || 0);
+      minY = Math.min(minY, Number(n.y) || 0);
+    });
+    if (minX === Infinity) minX = 0;
+    if (minY === Infinity) minY = 0;
+
+    const deltaX = pasteX - minX + 16;
+    const deltaY = pasteY - minY + 16;
+
     const copies = nodeClipboard.nodes.map((source, index) => {
       const copy = JSON.parse(JSON.stringify(source));
       copy.id = idMap.get(source.id);
@@ -3574,8 +3664,10 @@ try {
       );
       copy.parentGroupId =
         idMap.get(source.parentGroupId) || source.parentGroupId || null;
-      copy.x = (Number(source.x) || 0) + 32;
-      copy.y = (Number(source.y) || 0) + 32;
+
+      copy.x = (Number(source.x) || 0) + deltaX;
+      copy.y = (Number(source.y) || 0) + deltaY;
+
       copy.zIndex = doc.nodes.length + index;
       copy.items = renewRows(source.items, "item");
       copy.subtasks = renewRows(source.subtasks, "subtask");
@@ -3718,6 +3810,7 @@ try {
     if (event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
+    if (node.type === "task") node.userResized = true;
     const defaults = nodeDimensions(node.type);
     resize = {
       id: node.id,
@@ -3749,14 +3842,13 @@ try {
     if (node.type === "group" && !event.target.closest(".group-header-drag"))
       return;
     if (event.ctrlKey || event.metaKey || node.pinned) return;
-    if (!selectedIds.has(node.id)) selectNode(node.id, false);
-    const moveIds = new Set(selectedIds);
+    const selectionIds = selectedIds.has(node.id) ? [...selectedIds] : [node.id];
+    const moveIds = new Set(selectionIds);
     [...moveIds]
       .map(getNode)
       .filter((item) => item?.type === "group")
       .forEach((group) => groupDescendantIds(group.id, moveIds));
     if (node.type === "group") groupDescendantIds(node.id, moveIds);
-    event.preventDefault();
     drag = {
       id: node.id,
       ids: [...moveIds].filter((id) => {
@@ -3776,14 +3868,9 @@ try {
           })
           .filter(Boolean),
       ),
+      selectionIds,
       moved: false,
     };
-    try {
-      canvas.setPointerCapture(event.pointerId);
-    } catch {
-      drag = null;
-      return;
-    }
   }
   function snapCanvasCoordinate(value) {
     return doc.settings?.snapToGrid ? Math.round(value / 20) * 20 : value;
@@ -3811,6 +3898,7 @@ try {
     if (Math.abs(deltaX) + Math.abs(deltaY) > 2 && !drag.moved) {
       drag.moved = true;
       pushUndo();
+      try { canvas.setPointerCapture(drag.pointerId); } catch { /* the pointer may already be ending */ }
     }
     drag.ids.forEach((id) => {
       const node = getNode(id),
@@ -3929,6 +4017,7 @@ try {
     const moved = drag.moved;
     const draggedId = drag.id;
     const movedIds = [...drag.ids];
+    const selectionIds = [...drag.selectionIds];
     if (moved)
       movedIds.forEach((id) => {
         const node = getNode(id);
@@ -3939,6 +4028,7 @@ try {
       element.classList.remove("dragging"),
     );
     if (moved) {
+      setSelection(selectionIds);
       if (getNode(draggedId)?.type !== "group")
         movedIds
           .map(getNode)
@@ -3981,6 +4071,10 @@ try {
     doc.viewport.y = pan.viewportY + pan.latestY - pan.startY;
     applyViewportTransform();
   }
+  canvas.addEventListener("click", (event) => {
+    if (event.target.closest(".node, #context-menu, .zoom-control, .empty-state, button, input, textarea, select")) return;
+    if (selectedIds.size) { setSelection([]); render(); }
+  });
   canvas.addEventListener("pointerdown", (event) => {
     if (
       (event.button !== 0 && event.button !== 1) ||
@@ -4166,6 +4260,13 @@ try {
   function startConnect() {
     if (connectMode) {
       cancelConnect();
+      return;
+    }
+    // get if a Node is selected
+    if (selectedNodes().length == 1) {
+      var id = selectedNodes()[0].id;
+      console.log(id);
+      startConnectFrom(id);
       return;
     }
     startConnectFrom(null);
@@ -5355,7 +5456,7 @@ try {
   );
   $("#export-json-button").addEventListener("click", () => saveManualBackup());
   $("#export-html-button").addEventListener("click", () =>
-    downloadProjectLauncher(doc),
+    downloadProjectLauncher(doc).catch((error) => showToast(error.message)),
   );
   $("#export-link-button").addEventListener("click", () =>
     copyProjectShareLink(doc),
@@ -5379,18 +5480,64 @@ try {
     "click",
     () => ($("#blocking-banner").hidden = true),
   );
-  $("#import-button").addEventListener("click", () => $("#file-input").click());
+  function bytesToBase64Url(bytes) {
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return btoa(binary).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+  }
+  function bytesFromBase64Url(value) {
+    let encoded = value.replace(/-/g, "+").replace(/_/g, "/");
+    encoded += "=".repeat((4 - (encoded.length % 4)) % 4);
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return bytes;
+  }
+  async function compressJsonText(text) {
+    if (typeof CompressionStream !== "function") return null;
+    try {
+      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("deflate"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch { return null; }
+  }
+  async function decompressJsonBytes(bytes) {
+    if (typeof DecompressionStream !== "function")
+      throw new Error("This browser cannot decompress Projectium .deflate files.");
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+    return new Response(stream).text();
+  }
+  async function downloadProjectJson(text, filename) {
+    const compressed = await compressJsonText(text);
+    const file = compressed
+      ? new Blob([compressed], { type: "application/zlib" })
+      : new Blob([text], { type: "application/json" });
+    const name = compressed ? `${filename}.deflate` : filename;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    return Boolean(compressed);
+  }
   async function parseProjectFile(file) {
     const isHtml =
       /\.html?$/i.test(file.name || "") || file.type === "text/html";
+    const isDeflate = /\.deflate$/i.test(file.name || "") || file.type === "application/zlib";
+    const fileText = isDeflate
+      ? await decompressJsonBytes(new Uint8Array(await file.arrayBuffer()))
+      : await file.text();
     if (!isHtml) {
-      const parsed = JSON.parse(await file.text());
+      const parsed = JSON.parse(fileText);
       const checked = validateDocument(parsed, { allowOlder: true });
       if (!checked.ok) throw new Error(checked.message);
       return normalizeDocument(parsed);
     }
     const htmlDocument = new DOMParser().parseFromString(
-      await file.text(),
+      fileText,
       "text/html",
     );
     const generator = htmlDocument.querySelector(
@@ -5413,7 +5560,11 @@ try {
       throw new Error(t("import.invalidProjectHtml"));
     let payload;
     try {
-      payload = JSON.parse(payloadElement.textContent || "");
+      const encodedPayload = payloadElement.textContent || "";
+      const payloadText = payloadElement.dataset.encoding === "deflate-base64"
+        ? await decompressJsonBytes(bytesFromBase64Url(encodedPayload))
+        : encodedPayload;
+      payload = JSON.parse(payloadText);
     } catch {
       throw new Error(t("import.invalidProjectHtml"));
     }
@@ -5431,36 +5582,76 @@ try {
     if (!checked.ok) throw new Error(checked.message);
     return normalizeDocument(payload.project);
   }
-  $("#file-input").addEventListener("change", async (event) => {
-    const file = event.target.files[0];
+  let stagedImport = null;
+  const importDialog = $("#import-dialog");
+  function openImportDialog() {
+    if (storageReadOnly) { showToast(t("storage.readOnly")); return; }
+    $("#import-error").hidden = true;
+    if (!importDialog.open) importDialog.showModal();
+  }
+  function formatImportDate(value) {
+    if (!value) return "Not available";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+  }
+  async function stageImportFile(file) {
     if (!file) return;
-    if (storageReadOnly) {
-      showToast(t("storage.readOnly"));
-      event.target.value = "";
-      return;
-    }
+    stagedImport = null;
+    $("#import-confirm").disabled = true;
+    $("#import-preview").hidden = true;
+    $("#import-error").hidden = true;
+    $("#import-file-name").textContent = file.name;
+    if (!importDialog.open) importDialog.showModal();
     try {
       const imported = await parseProjectFile(file);
-      exportDocument("projectium-before-import");
-      if (
-        window.confirm(
-          "Clique em OK para substituir o workspace atual. Clique em Cancelar para mesclar o arquivo importado.",
-        )
-      ) {
+      stagedImport = { file, document: imported };
+      const details = [
+        ["Workspace", imported.meta?.workspace || "Untitled"],
+        ["Last changed", formatImportDate(imported.meta?.updatedAt || file.lastModified)],
+        ["File modified", formatImportDate(file.lastModified)],
+        ["Revision", imported.meta?.revision ?? imported.revision ?? "Not specified"],
+        ["Projectium version", imported.meta?.projectiumVersion || imported.projectiumVersion || imported.meta?.appVersion || "Not specified"],
+        ["Document format", `Projectium schema v${imported.version ?? "?"}`],
+        ["Nodes", String(imported.nodes.length)],
+        ["Connections", String(imported.edges.length)],
+      ];
+      const dl = $("#import-file-details"); dl.replaceChildren();
+      details.forEach(([label, value]) => { const dt=document.createElement("dt"); dt.textContent=label; const dd=document.createElement("dd"); dd.textContent=String(value); dl.append(dt,dd); });
+      $("#import-preview").hidden = false;
+      $("#import-confirm").disabled = false;
+    } catch (error) {
+      $("#import-error").textContent = `Could not read this file: ${error.message}`;
+      $("#import-error").hidden = false;
+    }
+  }
+  $("#import-button").addEventListener("click", openImportDialog);
+  $("#import-select-file").addEventListener("click", () => $("#file-input").click());
+  $("#import-dropzone").addEventListener("click", (event) => { if (!event.target.closest("button")) $("#file-input").click(); });
+  $("#import-dropzone").addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); $("#file-input").click(); } });
+  ["dragenter","dragover"].forEach((type) => $("#import-dropzone").addEventListener(type, (event) => { event.preventDefault(); $("#import-dropzone").classList.add("dragover"); }));
+  ["dragleave","dragend"].forEach((type) => $("#import-dropzone").addEventListener(type, () => $("#import-dropzone").classList.remove("dragover")));
+  $("#import-dropzone").addEventListener("drop", (event) => { event.preventDefault(); $("#import-dropzone").classList.remove("dragover"); const file=event.dataTransfer?.files?.[0]; if(file) void stageImportFile(file); });
+  $("#file-input").addEventListener("change", async (event) => { await stageImportFile(event.target.files?.[0]); event.target.value=""; });
+  $("#import-close").addEventListener("click", () => importDialog.close());
+  $("#import-cancel").addEventListener("click", () => { stagedImport=null; importDialog.close(); });
+  $("#import-confirm").addEventListener("click", async () => {
+    if (!stagedImport || storageReadOnly) return;
+    const imported = stagedImport.document;
+    try {
+      if ($("#import-backup-current").checked) await exportDocument("before-import-backup");
+      if ($("#import-mode").value === "replace") {
         pushUndo();
         doc = imported;
       } else {
         mergeDocument(imported);
       }
-      setSelection([]);
-      activeView = "next";
-      saveNow();
-      render();
-      showToast("Importação concluída. Backup criado antes da troca.");
+      setSelection([]); activeView="next"; await saveNow(); render();
+      stagedImport=null; importDialog.close();
+      showToast($("#import-backup-current").checked ? "Import complete; current workspace backup downloaded." : "Import complete.");
     } catch (error) {
-      showToast(`Importação recusada: ${error.message}`);
+      $("#import-error").textContent=`Import failed: ${error.message}`;
+      $("#import-error").hidden=false;
     }
-    event.target.value = "";
   });
   let workspaceFileMode = "open";
   async function refreshWorkspaceChoices() {
@@ -5528,7 +5719,7 @@ try {
     $("#workspace-dialog").close();
     $("#storage-recovery-banner").hidden = true;
     render();
-    if (location.hash && !location.hash.startsWith("#project="))
+    if (location.hash && !location.hash.startsWith("#project=") && !location.hash.startsWith("#projectz="))
       openNodeByReference(location.hash);
     await updateStorageStatus();
     await inspectLinkedFile();
@@ -5559,7 +5750,7 @@ try {
           types: [
             {
               description: "Projectium JSON",
-              accept: { "application/json": [".json"] },
+              accept: { "application/json": [".json"], "application/zlib": [".deflate"] },
             },
           ],
         });
@@ -5578,7 +5769,7 @@ try {
       }
     }
   }
-  function downloadProjectLauncher(projectData) {
+  async function downloadProjectLauncher(projectData) {
     const workspaceName = String(
       projectData.meta?.workspace || "Projectium workspace",
     );
@@ -5590,6 +5781,9 @@ try {
     };
     const payloadJson = JSON.stringify(payload);
     const safeJson = payloadJson.replace(/</g, "\\u003c");
+    const compressedPayload = await compressJsonText(payloadJson);
+    const payloadContent = compressedPayload ? bytesToBase64Url(compressedPayload) : safeJson;
+    const payloadEncoding = compressedPayload ? "deflate-base64" : "json";
     const escapedTitle = workspaceName.replace(
       /[&<>"']/g,
       (character) =>
@@ -5614,23 +5808,43 @@ try {
 <h1>${escapedTitle}</h1>
 <p>Opening this Projectium workspace…</p>
 <p>If you are not redirected, <a id="open" href="#">open it here</a>.</p>
-<script type="application/json" id="projectium-workspace-data">${safeJson}</script>
+<script type="application/json" id="projectium-workspace-data" data-encoding="${payloadEncoding}">${payloadContent}</script>
 <script>
-(function () {
-  const payload = JSON.parse(document.getElementById("projectium-workspace-data").textContent);
+(async function () {
+  const dataElement = document.getElementById("projectium-workspace-data");
+  let payloadText = dataElement.textContent;
+  if (dataElement.dataset.encoding === "deflate-base64") {
+    let encoded = payloadText.replace(/-/g, "+").replace(/_/g, "/");
+    encoded += "=".repeat((4 - (encoded.length % 4)) % 4);
+    const binary = atob(encoded);
+    const compressed = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) compressed[index] = binary.charCodeAt(index);
+    payloadText = await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
+  }
+  const payload = JSON.parse(payloadText);
   if (document.querySelector('meta[name="generator"]')?.content !== "Projectium" || document.querySelector('meta[name="projectium-export"]')?.content !== "projectium-workspace-v1" || payload.format !== "projectium-html-export" || payload.version !== 1) return;
-  const bytes = btoa(unescape(encodeURIComponent(JSON.stringify(payload.project))))
-    .replaceAll("=", "")
-    .replaceAll("+", "-")
-    .replaceAll("/", "_");
-  const url = ${JSON.stringify(PROJECTIUM_BASE_URL)} + "#project=" + bytes;
+  const json = JSON.stringify(payload.project);
+  let bytes;
+  let marker = "#project=";
+  if (typeof CompressionStream === "function") {
+    try {
+      const stream = new Blob([json]).stream().pipeThrough(new CompressionStream("deflate"));
+      const buffer = new Uint8Array(await new Response(stream).arrayBuffer());
+      let binary = "";
+      for (let offset = 0; offset < buffer.length; offset += 0x8000) binary += String.fromCharCode(...buffer.subarray(offset, offset + 0x8000));
+      bytes = btoa(binary).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+      marker = "#projectz=";
+    } catch { /* use the legacy URL if native compression is unavailable */ }
+  }
+  if (!bytes) bytes = btoa(unescape(encodeURIComponent(json))).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+  const url = ${JSON.stringify(PROJECTIUM_BASE_URL)} + marker + bytes;
   if (url.length > ${MAX_SHARE_URL_LENGTH}) {
     document.getElementById("open").textContent = "This workspace is too large to open from a link. Open Projectium and import this HTML file instead.";
     return;
   }
   document.getElementById("open").href = url;
   location.replace(url);
-})();
+})().catch(() => {});
 </script>
 </body>
 </html>`;
@@ -5647,11 +5861,9 @@ try {
   }
   async function copyProjectShareLink(projectData) {
     const data = JSON.stringify(projectData);
-    const bytes = btoa(unescape(encodeURIComponent(data)))
-      .replaceAll("=", "")
-      .replaceAll("+", "-")
-      .replaceAll("/", "_");
-    const url = `${PROJECTIUM_BASE_URL}#project=${bytes}`;
+    const compressed = await compressJsonText(data);
+    const bytes = bytesToBase64Url(compressed || new TextEncoder().encode(data));
+    const url = `${PROJECTIUM_BASE_URL}#${compressed ? "projectz" : "project"}=${bytes}`;
     if (url.length > MAX_SHARE_URL_LENGTH) {
       showToast(t("export.launcherTooLarge"));
       return;
@@ -5678,8 +5890,9 @@ try {
     try {
       await saveNow();
       const backup = await WorkspaceStorage.manualExport(activeWorkspaceId, {
-        download: true,
+        download: false,
       });
+      await downloadProjectJson(backup.json, backup.filename);
       lastManualBackupAt = backup.exportedAt;
       await updateStorageStatus();
       showToast(t("storage.backupDownloaded"));
@@ -5824,7 +6037,7 @@ try {
         types: [
           {
             description: "Projectium JSON",
-            accept: { "application/json": [".json"] },
+              accept: { "application/json": [".json"], "application/zlib": [".deflate"] },
           },
         ],
       });
@@ -5884,14 +6097,15 @@ try {
     void WorkspaceStorage.flush().catch(() => {});
   });
   async function consumeProjectDeepLink() {
-    const match = location.hash.match(/^#project=([A-Za-z0-9_-]+)$/);
+    const match = location.hash.match(/^#project(z)?=([A-Za-z0-9_-]+)$/);
     if (!match) return false;
     try {
-      if (match[1].length > MAX_SHARE_URL_LENGTH)
+      if (location.hash.length > MAX_SHARE_URL_LENGTH)
         throw new Error(t("export.launcherTooLarge"));
-      let encoded = match[1].replace(/-/g, "+").replace(/_/g, "/");
-      encoded += "=".repeat((4 - (encoded.length % 4)) % 4);
-      const raw = decodeURIComponent(escape(atob(encoded)));
+      const bytes = bytesFromBase64Url(match[2]);
+      const raw = match[1]
+        ? await decompressJsonBytes(bytes)
+        : new TextDecoder().decode(bytes);
       const parsed = JSON.parse(raw);
       const check = validateDocument(parsed, { allowOlder: true });
       if (!check.ok) throw new Error(check.message);
@@ -6200,19 +6414,96 @@ try {
   document.addEventListener("pointerdown", (event) => {
     if (!event.target.closest("#context-menu")) closeContextMenu();
   });
-  function exportDocument(label) {
+  // Alignment utility window: selectedIds preserves click order, so its first item is the anchor.
+  const alignDialog = $("#align-dialog");
+  function openAlignWindow() {
+    if (!alignDialog.open) {
+      alignDialog.classList.remove("minimized");
+      $("#align-minimize").textContent = "−";
+      alignDialog.show();
+      alignDialog.style.left = "auto";
+      alignDialog.style.top = "auto";
+      alignDialog.style.right = "20px";
+      alignDialog.style.bottom = "76px";
+      alignDialog.style.position = "fixed";
+      alignDialog.style.margin = "0";
+    }
+    render();
+  }
+  alignDialog.addEventListener("close", () => render());
+  $("#align-button").addEventListener("click", openAlignWindow);
+  $("#align-close").addEventListener("click", () => alignDialog.close());
+  $("#align-minimize").addEventListener("click", () => {
+    const minimized = alignDialog.classList.toggle("minimized");
+    $("#align-minimize").textContent = minimized ? "□" : "−";
+  });
+  $("#align-apply").addEventListener("click", () => {
+    const chosen = [...selectedIds].map(getNode).filter(Boolean);
+    if (chosen.length < 2) { showToast("Select at least two nodes to align."); return; }
+    const axis = $("#align-axis").value;
+    const mode = document.querySelector('input[name="align-mode"]:checked')?.value || "start";
+    const anchor = chosen[0];
+    const extent = (node) => Number(node[axis === "x" ? "width" : "height"]) || nodeDimensions(node.type)[axis === "x" ? "width" : "height"];
+    const anchorPos = Number(anchor[axis]) || 0;
+    const anchorSize = extent(anchor);
+    const target = mode === "center" ? anchorPos + anchorSize / 2 : mode === "end" ? anchorPos + anchorSize : anchorPos;
+    chosen.slice(1).forEach((node) => { node[axis] = Math.round(mode === "center" ? target - extent(node) / 2 : mode === "end" ? target - extent(node) : target); });
+    saveSoon(); alignDialog.close(); render(); showToast("Selected nodes aligned to the first node.");
+  });
+  // Drag the alignment window by its title bar; clamp it to the visible viewport.
+  (() => { const handle = $("#align-window-drag"); let dragState = null;
+    handle.addEventListener("pointerdown", (event) => { if (event.target.closest("button")) return; const r=alignDialog.getBoundingClientRect(); dragState={x:event.clientX-r.left,y:event.clientY-r.top}; handle.setPointerCapture(event.pointerId); });
+    handle.addEventListener("pointermove", (event) => { if(!dragState) return; alignDialog.style.position="fixed"; alignDialog.style.margin="0"; alignDialog.style.left=`${Math.max(8,Math.min(innerWidth-alignDialog.offsetWidth-8,event.clientX-dragState.x))}px`; alignDialog.style.top=`${Math.max(8,Math.min(innerHeight-52,event.clientY-dragState.y))}px`; });
+    handle.addEventListener("pointerup",()=>dragState=null);
+  })();
+  // Ctrl+T is reserved by browsers for a new tab; use the non-reserved Alt+Shift+A shortcut.
+
+
+  // Fetch the upstream JSON index only after the user opens the library.
+  const LIBRARY_URL = "https://raw.githubusercontent.com/MrJuaumBR/Projectium-library/refs/heads/main/data.json";
+  let libraryEntries = null;
+  const libraryDialog = $("#library-dialog"), libraryList = $("#library-list"), libraryStatus = $("#library-status");
+  let selectedLibraryEntry = null;
+  function libraryArray(data) { if (Array.isArray(data)) return data; for (const key of ["flows","flowcharts","projects","items","library","data"]) if (Array.isArray(data?.[key])) return data[key]; return []; }
+  function renderLibraryList() {
+    const query = $("#library-search").value.trim().toLocaleLowerCase();
+    const entries = (libraryEntries || []).filter((entry) => `${entry.name||entry.title||entry.meta?.workspace||""} ${entry.description||entry.meta?.description||""} ${entry.category||""}`.toLocaleLowerCase().includes(query));
+    libraryList.replaceChildren();
+    if (!entries.length) { libraryStatus.textContent = libraryEntries ? "No flowcharts match your search." : "Loading library…"; return; }
+    libraryStatus.textContent = `${entries.length} flowchart${entries.length===1?"":"s"} available`;
+    entries.forEach((entry) => { const button=document.createElement("button"); button.type="button"; button.className="library-item"; button.setAttribute("aria-pressed", String(entry === selectedLibraryEntry)); const title=document.createElement("strong"); title.textContent=entry.name||entry.title||entry.meta?.workspace||"Untitled flowchart"; const desc=document.createElement("small"); desc.textContent=entry.description||entry.category||`${(entry.nodes||entry.workspace?.nodes||[]).length} nodes`; button.append(title,desc); button.addEventListener("click",()=>{ selectedLibraryEntry=entry; renderLibraryList(); }); libraryList.append(button); });
+  }
+  async function loadLibraryEntry(entry) {
+    try {
+      let data = entry.workspace || entry.document || entry.project || entry;
+      const url = typeof entry === "string" ? entry : entry.url || entry.download || entry.rawUrl;
+      if (url) { const response=await fetch(new URL(url,LIBRARY_URL)); if(!response.ok) throw new Error(`HTTP ${response.status}`); data=await response.json(); }
+      if (typeof data === "string") data=JSON.parse(data);
+      if (!data || !Array.isArray(data.nodes)) throw new Error("This library record does not contain a workspace.");
+      const normalized = normalizeDocument(data);
+      if (!normalized?.nodes?.length) throw new Error("The flowchart is empty or invalid.");
+      const replace = $("#library-import-mode").value === "replace";
+      if (replace) { doc = normalized; setSelection([]); }
+      else { const dx=40-(Math.min(...doc.nodes.map(n=>n.x),0)), dy=40-(Math.min(...doc.nodes.map(n=>n.y),0)); const ids=new Map(normalized.nodes.map(n=>[n.id,uid("node")])); const incoming=normalized.nodes.map(n=>({...n,id:ids.get(n.id),x:n.x+dx,y:n.y+dy,parentGroupId:ids.get(n.parentGroupId)||null})); doc.nodes.push(...incoming); doc.edges.push(...normalized.edges.map(e=>({...e,id:uid("edge"),from:ids.get(e.from),to:ids.get(e.to)})).filter(e=>e.from&&e.to)); }
+      saveSoon(); libraryDialog.close(); render(); showToast("Flowchart loaded from library.");
+    } catch(error) { console.error(error); showToast(`Could not load flowchart: ${error.message}`); }
+  }
+  $("#library-button").addEventListener("click", async () => { if (!libraryDialog.open) libraryDialog.showModal(); $("#library-search").focus(); if(libraryEntries) return; libraryStatus.textContent="Loading public library…"; try { const response=await fetch(LIBRARY_URL,{cache:"no-store"}); if(!response.ok) throw new Error(`HTTP ${response.status}`); libraryEntries=libraryArray(await response.json()); if(!libraryEntries.length) throw new Error("No flowcharts found in the library index."); renderLibraryList(); } catch(error) { libraryStatus.textContent=`Could not load the library: ${error.message}`; } });
+  $("#library-search").addEventListener("input",renderLibraryList);
+  $("#library-close").addEventListener("click",()=>libraryDialog.close());
+  $("#library-import-button").addEventListener("click",()=>{ if (!selectedLibraryEntry) { showToast("Choose a flowchart first."); return; } void loadLibraryEntry(selectedLibraryEntry); });
+
+  async function exportDocument(label) {
     const payload = JSON.stringify(doc, null, 2);
-    const blob = new Blob([payload], { type: "application/json" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
     const safeName =
       (doc.meta.workspace || "workspace")
         .toLowerCase()
         .replace(/[^a-z0-9]+/gi, "-")
         .replace(/^-|-$/g, "") || "workspace";
-    link.download = `${safeName}-${label}-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    await downloadProjectJson(
+      payload,
+      `${safeName}-${label}-${new Date().toISOString().slice(0, 10)}.json`,
+    );
     showToast("JSON exportado.");
   }
   function exportMarkdown() {
@@ -6516,7 +6807,13 @@ try {
                     .join("\n") || t("todo.emptyList")
                 : node.type === "script"
                   ? `${String(node.language || "javascript").toUpperCase()}\n${node.content || ""}`
-                  : node.type === "task"
+                  : node.type === "media"
+                    ? `${node.mediaKind || node.kind || "Media"}\n${node.url || node.src || node.content || ""}${node.description ? `\n${node.description}` : ""}`
+                    : node.type === "datetime"
+                      ? `${node.datetimeMode === "custom" ? (node.datetimeValue || "") : new Date().toLocaleString()}\n${node.dateFormat || ""} ${node.timeFormat || ""}`
+                      : node.type === "contacts"
+                        ? (node.contacts || []).map((contact) => `${contact.name || contact.label || "Contact"}: ${contact.url || contact.value || ""}`).join("\n")
+                        : node.type === "task"
                     ? `Status: ${taskStatus(node)}${node.description || node.content ? `\n${node.description || node.content}` : ""}${node.subtasks?.length ? `\n${node.subtasks.map((item) => `[${item.completed ? "x" : " "}] ${item.text || "(empty subtask)"}`).join("\n")}` : ""}`
                     : node.type === "group"
                       ? `${doc.nodes.filter((child) => child.parentGroupId === node.id).length} item(s)`
@@ -6780,6 +7077,8 @@ try {
     );
     if (!editingText && (event.metaKey || event.ctrlKey)) {
       const key = event.key.toLowerCase();
+      if (key === "e") { event.preventDefault(); $("#export-button").click(); return; }
+      if (key === "i") { event.preventDefault(); $("#import-button").click(); return; }
       if (key === "u") {
         event.preventDefault();
         toggleSnap();
@@ -6805,10 +7104,14 @@ try {
         return;
       }
     }
+    if (!editingText && event.altKey && event.shiftKey && event.key.toLowerCase() === "a") {
+      event.preventDefault(); openAlignWindow(); return;
+    }
     if (event.key === "Escape" && !contextMenu.hidden) {
       closeContextMenu({ returnFocus: true });
       return;
     }
+    if (event.key === "Escape" && selectedIds.size) { setSelection([]); render(); return; }
     if ((event.metaKey || event.ctrlKey) && event.code === "Space") {
       event.preventDefault();
       openCommandPalette();
@@ -6857,11 +7160,192 @@ try {
   document.addEventListener("keyup", (event) => {
     if (event.code === "Space") canvas.classList.remove("space-pan");
   });
+  const toolbarCustomizeButton = $("#toolbar-customize");
+  const toolbarDock = $("#toolbar-tool-dock");
+  const toolbarLibrary = $("#toolbar-tool-library");
+  const toolbarMoreMenu = $(".canvas-tools-menu");
+  const toolbarElement = $(".canvas-toolbar");
+  const TOOLBAR_PREFERENCES_KEY = "projectium:toolbar-layout:v1";
+  const TOOLBAR_DEFAULT_PINNED = [
+    "undo-button", "redo-button", "connect-button", "snap-toggle",
+    "layout-button", "reset-view-button",
+  ];
+  const toolbarActionIds = [
+    "undo-button", "redo-button", "inspector-dock-toggle",
+    "toggle-panels-button", "connect-button", "snap-toggle",
+    "layout-button", "reset-view-button", "show-welcome-button",
+  ];
+  let toolbarPinnedIds = new Set(TOOLBAR_DEFAULT_PINNED);
+  let toolbarDragState = null;
+  const toolbarItemById = new Map();
+  function readToolbarPreferences() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TOOLBAR_PREFERENCES_KEY) || "null");
+      if (Array.isArray(saved?.pinned)) toolbarPinnedIds = new Set(saved.pinned.filter((id) => toolbarActionIds.includes(id)));
+      return Array.isArray(saved?.order) ? saved.order.filter((id) => toolbarActionIds.includes(id)) : [];
+    } catch { return []; }
+  }
+  function saveToolbarPreferences() {
+    const order = [...toolbarDock.children, ...toolbarLibrary.children].map((item) => item.dataset.toolId);
+    toolbarPinnedIds = new Set([...toolbarDock.children].map((item) => item.dataset.toolId));
+    try { localStorage.setItem(TOOLBAR_PREFERENCES_KEY, JSON.stringify({ order, pinned: [...toolbarPinnedIds] })); } catch { /* keep current layout for this session */ }
+  }
+  function refreshToolbarControlLabels() {
+    if (!toolbarItemById.size) return;
+    toolbarItemById.forEach((item, id) => {
+      const action = item.querySelector(".toolbar-action-button");
+      const name = action.getAttribute("aria-label") || action.textContent.trim();
+      const isPinned = item.parentElement === toolbarDock;
+      const pin = item.querySelector(".toolbar-pin-button");
+      const handle = item.querySelector(".toolbar-drag-handle");
+      pin.setAttribute("aria-label", `${t(isPinned ? "toolbar.unpinTool" : "toolbar.pinTool")}: ${name}`);
+      pin.title = pin.getAttribute("aria-label");
+      pin.setAttribute("aria-pressed", String(isPinned));
+      handle.setAttribute("aria-label", `${t("toolbar.reorderTool")}: ${name}`);
+      handle.title = handle.getAttribute("aria-label");
+    });
+    const editing = toolbarElement.classList.contains("toolbar-customizing");
+    const customizeKey = editing ? "toolbar.customizeDone" : "toolbar.customize";
+    const customizeLabel = toolbarCustomizeButton.querySelector("span");
+    customizeLabel.dataset.i18n = customizeKey;
+    customizeLabel.textContent = t(customizeKey);
+    toolbarCustomizeButton.setAttribute("aria-label", t(customizeKey));
+    toolbarDock.setAttribute("aria-label", t("toolbar.pinnedAria"));
+    toolbarLibrary.setAttribute("aria-label", t("toolbar.moreAria"));
+    toolbarMoreMenu.querySelector("summary").setAttribute("aria-label", t("toolbar.moreAria"));
+  }
+  function updateToolbarItemPosition(item, destination, target = null, before = true) {
+    if (!destination || !item) return;
+    if (target && target !== item && target.parentElement === destination) {
+      destination.insertBefore(item, before ? target : target.nextSibling);
+    } else {
+      destination.append(item);
+    }
+    saveToolbarPreferences();
+    refreshToolbarControlLabels();
+  }
+  function createToolbarItem(id, orderIndex) {
+    const action = document.getElementById(id);
+    if (!action) return null;
+    action.classList.add("toolbar-action-button");
+    const item = document.createElement("div");
+    item.className = "toolbar-tool-item";
+    item.dataset.toolId = id;
+    item.draggable = false;
+    const controls = document.createElement("span");
+    controls.className = "toolbar-customize-controls";
+    const handle = document.createElement("button");
+    handle.type = "button";
+    handle.className = "toolbar-drag-handle";
+    handle.innerHTML = '<i class="fa-solid fa-grip-lines" aria-hidden="true"></i>';
+    const pin = document.createElement("button");
+    pin.type = "button";
+    pin.className = "toolbar-pin-button";
+    pin.innerHTML = '<i class="fa-solid fa-thumbtack" aria-hidden="true"></i>';
+    controls.append(handle, pin);
+    item.append(controls, action);
+    pin.addEventListener("click", () => {
+      const destination = item.parentElement === toolbarDock ? toolbarLibrary : toolbarDock;
+      updateToolbarItemPosition(item, destination);
+    });
+    handle.addEventListener("keydown", (event) => {
+      if (!toolbarElement.classList.contains("toolbar-customizing")) return;
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      const siblings = [...item.parentElement.querySelectorAll(":scope > .toolbar-tool-item")];
+      const next = siblings[siblings.indexOf(item) + (event.key === "ArrowLeft" ? -1 : 1)];
+      if (!next) return;
+      item.parentElement.insertBefore(item, event.key === "ArrowLeft" ? next : next.nextSibling);
+      saveToolbarPreferences();
+    });
+    handle.addEventListener("pointerdown", (event) => {
+      if (!toolbarElement.classList.contains("toolbar-customizing") || event.button !== 0) return;
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      toolbarDragState = { item, pointerId: event.pointerId, x: event.clientX, y: event.clientY, active: false, destination: null, target: null, before: true };
+    });
+    handle.addEventListener("pointermove", (event) => {
+      if (!toolbarDragState || toolbarDragState.pointerId !== event.pointerId) return;
+      const drag = toolbarDragState;
+      if (!drag.active && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+      drag.active = true;
+      drag.item.classList.add("dragging");
+      document.querySelectorAll(".toolbar-tool-dock,.toolbar-tool-library").forEach((el) => el.classList.remove("drag-over"));
+      const underPointer = document.elementFromPoint(event.clientX, event.clientY);
+      const destination = underPointer?.closest("#toolbar-tool-dock,#toolbar-tool-library");
+      const target = underPointer?.closest(".toolbar-tool-item");
+      if (destination) {
+        destination.classList.add("drag-over");
+        target?.classList.add("drag-target");
+      }
+      document.querySelectorAll(".toolbar-tool-item.drag-target").forEach((el) => { if (el !== target) el.classList.remove("drag-target"); });
+      drag.destination = destination;
+      drag.target = target;
+      if (target && destination) drag.before = event.clientX < target.getBoundingClientRect().left + target.getBoundingClientRect().width / 2;
+    });
+    const finishDrag = (event) => {
+      if (!toolbarDragState || toolbarDragState.pointerId !== event.pointerId) return;
+      const drag = toolbarDragState;
+      toolbarDragState = null;
+      drag.item.classList.remove("dragging");
+      document.querySelectorAll(".toolbar-tool-dock,.toolbar-tool-library,.toolbar-tool-item").forEach((el) => el.classList.remove("drag-over", "drag-target"));
+      if (drag.active && drag.destination) updateToolbarItemPosition(drag.item, drag.destination, drag.target, drag.before);
+    };
+    handle.addEventListener("pointerup", finishDrag);
+    handle.addEventListener("pointercancel", finishDrag);
+    toolbarItemById.set(id, item);
+    return item;
+  }
+  function setupToolbarCustomization() {
+    const savedOrder = readToolbarPreferences();
+    const order = [...savedOrder, ...toolbarActionIds.filter((id) => !savedOrder.includes(id))];
+    order.forEach((id, index) => {
+      const item = createToolbarItem(id, index);
+      if (item) (toolbarPinnedIds.has(id) ? toolbarDock : toolbarLibrary).append(item);
+    });
+    toolbarCustomizeButton.addEventListener("click", () => {
+      const editing = toolbarElement.classList.toggle("toolbar-customizing");
+      toolbarCustomizeButton.setAttribute("aria-pressed", String(editing));
+      if (editing) toolbarMoreMenu.open = true;
+      else toolbarMoreMenu.open = false;
+      refreshToolbarControlLabels();
+    });
+    toolbarLibrary.addEventListener("click", (event) => {
+      if (event.target.closest(".toolbar-customize-controls")) return;
+      if (event.target.closest(".toolbar-action-button")) toolbarMoreMenu.open = false;
+    });
+    refreshToolbarControlLabels();
+  }
+  setupToolbarCustomization();
+  $$(".topbar-menu").forEach((menu) => {
+    menu.addEventListener("toggle", () => {
+      if (!menu.open) return;
+      $$(".topbar-menu").forEach((other) => { if (other !== menu) other.open = false; });
+      toolbarMoreMenu.open = false;
+    });
+    menu.addEventListener("click", (event) => {
+      if (event.target.closest(".topbar-menu-panel button")) menu.open = false;
+    });
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!event.target.closest(".topbar-menu,.canvas-tools-menu")) {
+      $$(".topbar-menu[open]").forEach((menu) => { menu.open = false; });
+      toolbarMoreMenu.open = false;
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const opened = [...$$(".topbar-menu[open],.canvas-tools-menu[open]")];
+    opened.forEach((menu) => { menu.open = false; });
+    if (opened.length) opened[0].querySelector("summary")?.focus();
+  });
   [
     ["#undo-button", "Ctrl/⌘+Z"],
     ["#connect-button", "Ctrl/⌘+Space"],
     ["#snap-toggle", "Ctrl+U"],
-    ["#export-button", "JSON / HTML export"],
+    ["#export-button", "Ctrl/⌘+E · export menu"],
+    ["#import-button", "Ctrl/⌘+I · import file"],
+    ["#align-button", "Alt+Shift+A · align selected nodes"],
   ].forEach(([sel, hint]) => {
     const el = $(sel);
     if (el) el.title = `${el.title ? el.title + " · " : ""}${hint}`;
@@ -6873,7 +7357,7 @@ try {
   persistSkinPreferences(skinPreferences);
   $("#workspace-name").value = doc.meta.workspace || "Meu projeto";
   loadLocale().then(() => {
-    if (location.hash.startsWith("#project=")) void consumeProjectDeepLink();
+    if (location.hash.startsWith("#project=") || location.hash.startsWith("#projectz=")) void consumeProjectDeepLink();
   });
   // Update clock nodes without repainting the whole graph more than once per minute.
   setInterval(() => {

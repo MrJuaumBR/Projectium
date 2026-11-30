@@ -20,9 +20,9 @@
       crossorigin="anonymous"
       referrerpolicy="no-referrer"
     />
-    <link rel="stylesheet" href="static/css/style.css" />
-    <link rel="stylesheet" href="static/css/app-components.css" />
-    <link rel="stylesheet" href="static/css/themes.css" />
+    <link rel="stylesheet" href="./static/css/style.css" />
+    <link rel="stylesheet" href="./static/css/app-components.css" />
+    <link rel="stylesheet" href="./static/css/themes.css" />
   </head>
   <body class="skin-default theme-dark palette-a">
     <div id="loading-skeleton" class="loading-skeleton" role="status" aria-label="Loading Projectium"><div class="skeleton-top"></div><div class="skeleton-sidebar"><i></i><i></i><i></i><i></i></div><div class="skeleton-canvas"><i></i><i></i><i></i><i></i></div></div>
@@ -72,51 +72,29 @@
       </div>
     </section>
     <header class="topbar">
-      <div class="brand">
+      <div class="topbar-start">
+        <div class="topbar-menu-group">
+        <details class="topbar-menu" id="file-menu"><summary><i class="fa-solid fa-file-lines" aria-hidden="true"></i> <span>File</span></summary><div class="topbar-menu-panel" role="menu" aria-label="File menu">
+          <button id="workspace-picker-button" class="button ghost" type="button" aria-haspopup="dialog" aria-label="Choose workspace" data-i18n-aria="workspace.openPicker"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="workspace.openPicker">Workspace</span></button>
+          <button id="save-to-disk-button" class="button ghost" type="button" aria-label="Save workspace to disk" data-i18n-aria="storage.saveToDisk"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span data-i18n="storage.saveToDisk">Save to disk</span></button>
+          <button id="export-button" class="button ghost" type="button" aria-haspopup="dialog"><i class="fa-solid fa-file-export" aria-hidden="true"></i><span data-i18n="export.open">Export</span></button>
+          <button id="import-button" class="button ghost" type="button"><i class="fa-solid fa-file-import" aria-hidden="true"></i><span>Import</span></button>
+          <button id="library-button" class="button ghost" type="button" aria-haspopup="dialog" aria-controls="library-dialog"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Library</span></button>
+        </div></details>
+        <details class="topbar-menu" id="info-menu"><summary><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Info</span></summary><div class="topbar-menu-panel" role="menu" aria-label="Info menu">
+          <button id="settings-button" class="button ghost settings-trigger" type="button" aria-label="Open settings"><i class="fa-solid fa-gear" aria-hidden="true"></i><span data-i18n="settings.openShort">Settings</span></button>
+          <button id="about-button" class="button ghost" type="button" aria-haspopup="dialog" aria-label="About Projectium" data-i18n-aria="about.open"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><span data-i18n="settings.about">About</span></button>
+        </div></details>
+        </div>
+        <div class="brand">
         <span class="brand-mark" aria-hidden="true"><img src="static/assets/favicon.svg" alt="" onerror="this.closest('.brand-mark').hidden=true" /></span>
         <div><strong>Projectium</strong><small>workspace local</small></div>
+        </div>
       </div>
       <div class="topbar-actions">
-        <button id="workspace-picker-button" class="button ghost" type="button" aria-haspopup="dialog" aria-label="Choose workspace" data-i18n-aria="workspace.openPicker">
-          <i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="workspace.openPicker">Workspace</span>
-        </button>
-        <button id="save-to-disk-button" class="button ghost" type="button" aria-label="Save workspace to disk" data-i18n-aria="storage.saveToDisk">
-          <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span data-i18n="storage.saveToDisk">Save to disk</span>
-        </button>
-        <span id="save-state" class="save-state"
-          ><span class="save-dot"></span>Salvo localmente</span
-        >
-        <select
-          id="language-select"
-          class="language-select"
-          aria-label="Language"
-        >
-          <option value="en">EN</option>
-          <option value="pt-BR">PT-BR</option>
-        </select>
-        <button
-          id="settings-button"
-          class="button ghost settings-trigger"
-          type="button"
-          aria-label="Open settings"
-        >
-          <i class="fa-solid fa-gear" aria-hidden="true"></i><span data-i18n="settings.openShort">Settings</span>
-        </button>
-        <button id="about-button" class="button ghost" type="button" aria-haspopup="dialog" aria-label="About Projectium" data-i18n-aria="about.open">
-          <i class="fa-solid fa-circle-info" aria-hidden="true"></i><span data-i18n="settings.about">About</span>
-        </button>
-        <button id="export-button" class="button ghost" type="button" aria-haspopup="dialog">
-          <i class="fa-solid fa-file-export" aria-hidden="true"></i><span data-i18n="export.open">Export</span>
-        </button>
-        <button id="import-button" class="button primary" type="button">
-          Importar
-        </button>
-        <input
-          id="file-input"
-          type="file"
-          accept="application/json,.json,text/html,.html,.htm"
-          hidden
-        />
+        <button id="align-button" class="button ghost" type="button" aria-haspopup="dialog" aria-controls="align-dialog" title="Align selected nodes (Alt+Shift+A)"><i class="fa-solid fa-align-center" aria-hidden="true"></i><span>Align</span></button>
+        <span id="save-state" class="save-state"><span class="save-dot"></span>Salvo localmente</span>
+        <select id="language-select" class="language-select" aria-label="Language"><option value="en">EN</option><option value="pt-BR">PT-BR</option></select>
       </div>
     </header>
     <main class="app-shell">
@@ -188,12 +166,12 @@
         <section class="sidebar-section sidebar-help">
           <div class="section-label"><span data-i18n="keyboard.section">Keyboard shortcuts</span></div>
           <p data-i18n="keyboard.panCanvas">Drag the empty canvas to pan.</p>
-          <p><kbd>Ctrl/Cmd</kbd> + <kbd>Enter</kbd> <span data-i18n="keyboard.completeTask">completes a task</span></p>
-          <p><kbd>Ctrl/Cmd</kbd> + <kbd>Space</kbd> <span data-i18n="keyboard.commandPalette">opens commands</span></p>
-          <p><kbd>Ctrl/Cmd</kbd> + <kbd>Z</kbd> <span data-i18n="keyboard.undo">undoes the last change</span></p>
-          <p><kbd>Ctrl/Cmd</kbd> + <kbd>C/X/V</kbd> <span data-i18n="keyboard.clipboard">copies, cuts, or pastes selected nodes</span></p>
-          <p><kbd>Ctrl</kbd> + <kbd>U</kbd> <span data-i18n="keyboard.snap">toggles snap to grid</span></p>
-          <p data-i18n="keyboard.openEditor">Double-click a node to edit it.</p>
+          <div class="keyboard-shortcut-grid">
+            <p><kbd>Ctrl/⌘ E</kbd><span>Export</span></p><p><kbd>Ctrl/⌘ I</kbd><span>Import</span></p>
+            <p><kbd>Alt+Shift+A</kbd><span>Align nodes</span></p><p><kbd>Ctrl/⌘ Space</kbd><span data-i18n="keyboard.commandPalette">Commands</span></p>
+            <p><kbd>Ctrl/⌘ Z</kbd><span data-i18n="keyboard.undo">Undo</span></p><p><kbd>Ctrl/⌘ C/X/V</kbd><span data-i18n="keyboard.clipboard">Copy / cut / paste</span></p>
+            <p><kbd>Ctrl U</kbd><span data-i18n="keyboard.snap">Snap to grid</span></p><p><kbd>Ctrl/⌘ Enter</kbd><span data-i18n="keyboard.completeTask">Complete task</span></p>
+          </div><p class="keyboard-open-editor" data-i18n="keyboard.openEditor">Double-click a node to edit it.</p>
         </section>
       </aside>
       <section class="workspace" aria-label="Canvas do Projectium">
@@ -205,7 +183,10 @@
               >CANVAS / <span id="toolbar-view">NEXT UP</span></span
             </span><span id="node-count-label">0 nodes · 0 edges</span><span id="selection-count" class="selection-count"></span>
           </div>
-          <div class="toolbar-actions">
+          <div class="canvas-tools-area">
+            <div id="toolbar-tool-dock" class="toolbar-tool-dock" role="toolbar" aria-label="Pinned canvas tools"></div>
+            <button id="toolbar-customize" class="button ghost toolbar-customize" type="button" aria-pressed="false" title="Customize toolbar"><i class="fa-solid fa-sliders" aria-hidden="true"></i><span data-i18n="toolbar.customize">Customize</span></button>
+            <details class="canvas-tools-menu"><summary class="button ghost" aria-label="More canvas tools"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i><span data-i18n="toolbar.more">More</span></summary><div id="toolbar-tool-library" class="toolbar-actions canvas-tool-popover" role="toolbar" aria-label="More canvas tools">
             <button id="undo-button" class="button ghost" type="button" aria-label="Undo" data-i18n-aria="history.undo"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span data-i18n="history.undo">Undo</span></button>
             <button id="redo-button" class="button ghost" type="button" aria-label="Redo" data-i18n-aria="history.redo"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span data-i18n="history.redo">Redo</span></button>
             <button id="inspector-dock-toggle" class="button ghost" type="button" aria-label="Dock inspector" data-i18n-aria="panels.dock">
@@ -229,6 +210,7 @@
             <button id="show-welcome-button" class="button ghost" type="button" hidden>
               <i class="fa-solid fa-circle-question" aria-hidden="true"></i><span data-i18n="welcome.show">Welcome</span>
             </button>
+          </div></details>
           </div>
         </div>
         <div
@@ -408,7 +390,7 @@
           <button id="durable-status" class="text-button" type="button" aria-haspopup="dialog">Durable browser storage: off</button>
           <span id="backup-status" data-i18n="storage.backupNotConfigured">No backup configured</span>
           <span id="cycle-warning" class="cycle-warning-label" role="status" hidden data-i18n="connection.cycleWarning">Dependency cycle detected</span>
-          <span class="status-spacer"></span><span>Projectium v2</span>
+          <span class="status-spacer"></span><span>Projectium <span id="version-revision-span"></span></span>
         </footer>
       </section>
       <aside id="inspector" class="inspector" aria-label="Editor do node">
@@ -614,7 +596,7 @@
           <button id="workspace-open-json" class="button ghost" type="button"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="workspace.openJson">Open Projectium file (JSON or HTML)</span></button>
           <button id="workspace-import-merge" class="button ghost" type="button"><i class="fa-solid fa-code-merge" aria-hidden="true"></i><span data-i18n="workspace.importMerge">Merge a JSON or Projectium HTML file</span></button>
         </div>
-        <input id="workspace-file-input" type="file" accept="application/json,.json,text/html,.html,.htm" hidden />
+        <input id="workspace-file-input" type="file" accept="application/json,.json,application/zlib,.deflate,text/html,.html,.htm" hidden />
         <section id="storage-risk-copy" class="storage-risk-copy" role="note" aria-labelledby="storage-risk-heading">
           <h3 id="storage-risk-heading" data-i18n="storage.riskTitle">Know where your work lives</h3>
           <p data-i18n="storage.riskIntro">Browser-managed workspace data can be removed when site data is cleared, in private browsing, or under storage pressure.</p>
@@ -755,12 +737,37 @@
           <button type="button" role="tab" aria-selected="false" aria-controls="about-panel-contact" data-about-tab="contact" data-i18n="about.tab.contact">Contact</button>
         </div>
         <section id="about-panel-main" class="about-panel" role="tabpanel">
-          <p data-i18n="about.description">A local-first visual workspace.</p><p data-i18n="about.overview">Plan tasks, connect dependencies, collect references and organize ideas on a canvas. Projects are saved in this browser; export JSON backups to keep separate copies.</p><dl class="about-details"><div><dt data-i18n="about.versionLabel">Version</dt><dd>2.0</dd></div><div><dt data-i18n="about.storageLabel">Storage</dt><dd data-i18n="about.storage">Saved in this browser.</dd></div><div><dt data-i18n="about.licenseLabel">License</dt><dd>MIT</dd></div></dl>
+          <p data-i18n="about.description">A local-first visual workspace.</p><p data-i18n="about.overview">Plan tasks, connect dependencies, collect references and organize ideas on a canvas. Projects are saved in this browser; export JSON backups to keep separate copies.</p><dl class="about-details"><div><dt data-i18n="about.versionLabel">Version</dt><dd>3.0</dd></div><div><dt data-i18n="about.storageLabel">Storage</dt><dd data-i18n="about.storage">Saved in this browser.</dd></div><div><dt data-i18n="about.licenseLabel">License</dt><dd>MIT</dd></div></dl>
         </section>
         <section id="about-panel-privacy" class="about-panel" role="tabpanel" hidden><h3 data-i18n="about.privacyTitle">Privacy terms</h3><p data-i18n="about.privacy">Projectium does not collect or transmit your workspace. Data is stored locally in your browser. External embeds and links connect directly to their providers; those services may receive standard connection data. Clear browser data or device loss can remove local projects, so export backups.</p></section>
         <section id="about-panel-credits" class="about-panel" role="tabpanel" hidden><h3 data-i18n="about.creditsTitle">Credits</h3><p data-i18n="about.credits">Created by mrjuaumbr. Projectium is inspired by visual planning canvases and dependency maps. Icons are provided by Font Awesome Free 6.4.2 (CC BY 4.0 / SIL OFL / MIT, as applicable). Project code is MIT licensed.</p><a href="https://github.com/mrjuaumbr/Projectium" target="_blank" rel="noopener noreferrer">GitHub — mrjuaumbr/Projectium</a></section>
         <section id="about-panel-contact" class="about-panel" role="tabpanel" hidden><h3 data-i18n="about.contactTitle">Author contact</h3><p data-i18n="about.contact">Find the author's contact links on the official website.</p><a href="https://mrjuaumbr.github.io#contacts" target="_blank" rel="noopener noreferrer">mrjuaumbr.github.io#contacts</a></section>
         <div class="modal-actions"><button id="about-done" class="button primary" type="button" data-i18n="workspace.done">Done</button></div>
+      </div>
+    </dialog>
+    <dialog id="import-dialog" class="modal import-dialog" aria-labelledby="import-title">
+      <div class="import-dialog-body"><div class="modal-header"><div><span class="eyebrow">PROJECTIUM</span><h2 id="import-title">Import workspace</h2></div><button id="import-close" class="icon-button" type="button" aria-label="Close import">×</button></div>
+        <p>Select a Projectium JSON/HTML file, or drop it below to preview before importing.</p>
+        <div id="import-dropzone" class="import-dropzone" tabindex="0" role="button" aria-label="Choose or drop a workspace file"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><span>Drop a file here, or</span><button id="import-select-file" class="button ghost" type="button">Choose file</button><small>Projectium .json or .html</small></div>
+        <input id="file-input" type="file" accept="application/json,.json,application/zlib,.deflate,text/html,.html,.htm" hidden />
+        <section id="import-preview" class="import-preview" hidden><h3 id="import-file-name"></h3><dl id="import-file-details"></dl></section>
+        <label class="import-check-row"><input id="import-backup-current" type="checkbox" checked><span>Download a backup of the current workspace before importing</span></label>
+        <label for="import-mode">Import action</label><select id="import-mode"><option value="replace">Replace current workspace</option><option value="merge">Merge into current workspace</option></select>
+        <p id="import-error" class="import-error" role="alert" hidden></p>
+        <div class="modal-actions"><button id="import-cancel" class="button ghost" type="button">Cancel</button><button id="import-confirm" class="button primary" type="button" disabled>Confirm import</button></div>
+      </div>
+    </dialog>
+    <dialog id="align-dialog" class="modal utility-window" aria-labelledby="align-title">
+      <div class="utility-window-header" id="align-window-drag"><div><span class="eyebrow">PROJECTIUM</span><h2 id="align-title">Align selected nodes</h2></div><div class="utility-window-actions"><button id="align-minimize" class="icon-button" type="button" aria-label="Minimize alignment window">−</button><button id="align-close" class="icon-button" type="button" aria-label="Close alignment window">×</button></div></div>
+      <div class="utility-window-body" id="align-window-body"><p>Choose an axis and how the selected nodes should align to the anchor (the first selected node).</p>
+        <label for="align-axis">Axis</label><select id="align-axis"><option value="x">Align X</option><option value="y">Align Y</option></select>
+        <fieldset class="align-options"><legend>Alignment</legend><label><input type="radio" name="align-mode" value="start" checked><span>Align start (left / top)</span></label><label><input type="radio" name="align-mode" value="center"><span>Center on center</span></label><label><input type="radio" name="align-mode" value="end"><span>Align limit (right / bottom)</span></label></fieldset>
+        <p class="align-anchor-note">The first selected node is the anchor and is highlighted in yellow.</p><button id="align-apply" class="button primary" type="button">Apply alignment</button>
+      </div>
+    </dialog>
+    <dialog id="library-dialog" class="modal library-dialog" aria-labelledby="library-title">
+      <div class="library-body"><div class="modal-header"><div><span class="eyebrow">PROJECTIUM</span><h2 id="library-title">Public flowchart library</h2></div><button id="library-close" class="icon-button" type="button" aria-label="Close library">×</button></div>
+        <p>Search and import a flowchart from the public library.</p><label class="visually-hidden" for="library-search">Search flowcharts</label><input id="library-search" type="search" placeholder="Search flowcharts…" autocomplete="off"><div id="library-status" role="status" aria-live="polite">Loading library…</div><div id="library-list" class="library-list" tabindex="0" aria-label="Available flowcharts"></div><div class="library-import-controls"><label for="library-import-mode">Import as</label><select id="library-import-mode"><option value="merge">Merge into this canvas</option><option value="replace">Replace current canvas</option></select><button id="library-import-button" class="button primary" type="button">Import selected flowchart</button></div>
       </div>
     </dialog>
     <dialog id="export-dialog" class="modal export-dialog" aria-labelledby="export-dialog-title">
@@ -847,12 +854,11 @@
       </form>
     </dialog>
     <script>
-      if ("serviceWorker" in navigator) {
-        window.addEventListener("load", () => {
-          navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).catch(() => {});
-        });
+      if ('serviceWorker' in navigator && !(location.hostname !== '127.0.0.1' || location.hostname !== 'localhost')) {
+        console.log('Registering Service Worker');
+        navigator.serviceWorker.register('/service-worker.js');
       }
     </script>
-    <script src="static/js/app.js?v=projectium-v2" type="module"></script>
+    <script src="./static/js/app.js?v=projectium-v3" type="module"></script>
   </body>
 </html>

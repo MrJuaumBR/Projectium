@@ -349,5 +349,13 @@
   "export.linkHint": "The link contains this workspace. Anyone with the link can view and import a copy.",
   "export.linkCopied": "Project link copied to the clipboard.",
   "export.linkCopyFailed": "Could not copy the link. Check clipboard permissions and try again.",
-  "import.invalidProjectHtml": "This is not a valid Projectium workspace HTML export."
+  "import.invalidProjectHtml": "This is not a valid Projectium workspace HTML export.",
+  "toolbar.customize": "Customize",
+  "toolbar.customizeDone": "Done",
+  "toolbar.more": "More",
+  "toolbar.pinTool": "Pin to toolbar",
+  "toolbar.unpinTool": "Remove from toolbar",
+  "toolbar.reorderTool": "Drag to reorder",
+  "toolbar.pinnedAria": "Pinned canvas tools",
+  "toolbar.moreAria": "More canvas tools"
 }

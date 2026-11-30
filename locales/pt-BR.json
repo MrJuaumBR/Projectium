@@ -349,5 +349,13 @@
   "export.linkHint": "O link contém este workspace. Quem tiver o link poderá visualizar e importar uma cópia.",
   "export.linkCopied": "Link do projeto copiado para a área de transferência.",
   "export.linkCopyFailed": "Não foi possível copiar o link. Verifique a permissão da área de transferência e tente novamente.",
-  "import.invalidProjectHtml": "Este arquivo não é uma exportação HTML válida de um workspace Projectium."
+  "import.invalidProjectHtml": "Este arquivo não é uma exportação HTML válida de um workspace Projectium.",
+  "toolbar.customize": "Personalizar",
+  "toolbar.customizeDone": "Concluir",
+  "toolbar.more": "Mais",
+  "toolbar.pinTool": "Fixar na barra",
+  "toolbar.unpinTool": "Remover da barra",
+  "toolbar.reorderTool": "Arraste para reordenar",
+  "toolbar.pinnedAria": "Ferramentas fixadas do canvas",
+  "toolbar.moreAria": "Mais ferramentas do canvas"
 }
