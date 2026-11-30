@@ -14,17 +14,37 @@ const ProjectiumCore = globalThis.ProjectiumCore;
 let storageBootstrap = null;
 let firstRunPersistenceResult = null;
 try {
-  storageBootstrap = await WorkspaceStorage.init({ workspaceId: "default", debounceMs: 2000 });
+  storageBootstrap = await WorkspaceStorage.init({
+    workspaceId: "default",
+    debounceMs: 2000,
+  });
   let persistenceAsked = false;
-  try { persistenceAsked = localStorage.getItem("projectium:persistence-requested:v1") === "true"; } catch { /* storage may be blocked */ }
+  try {
+    persistenceAsked =
+      localStorage.getItem("projectium:persistence-requested:v1") === "true";
+  } catch {
+    /* storage may be blocked */
+  }
   if (!persistenceAsked) {
-    firstRunPersistenceResult = await WorkspaceStorage.requestPersistentStorage();
-    try { localStorage.setItem("projectium:persistence-requested:v1", "true"); } catch { /* continue without the marker */ }
+    firstRunPersistenceResult =
+      await WorkspaceStorage.requestPersistentStorage();
+    try {
+      localStorage.setItem("projectium:persistence-requested:v1", "true");
+    } catch {
+      /* continue without the marker */
+    }
   }
 } catch (error) {
   console.error("Projectium storage initialization failed", error);
-  try { storageBootstrap = await WorkspaceStorage.init({ workspaceId: "default", debounceMs: 2000, forceMemory: true }); }
-  catch (fallbackError) { console.error("Projectium memory fallback failed", fallbackError); }
+  try {
+    storageBootstrap = await WorkspaceStorage.init({
+      workspaceId: "default",
+      debounceMs: 2000,
+      forceMemory: true,
+    });
+  } catch (fallbackError) {
+    console.error("Projectium memory fallback failed", fallbackError);
+  }
 }
 
 (() => {
@@ -34,7 +54,19 @@ try {
   const PANEL_PREFERENCES_KEY = "projectium:panels:v1";
   const SCRIPT_LANGUAGE_KEY = "projectium:script-language:v1";
   const AUTOSAVE_MS = 2000;
-  const NODE_TYPES = ["task", "note", "group", "reference", "script", "todo", "chart", "shortcut", "media", "contacts", "datetime"];
+  const NODE_TYPES = [
+    "task",
+    "note",
+    "group",
+    "reference",
+    "script",
+    "todo",
+    "chart",
+    "shortcut",
+    "media",
+    "contacts",
+    "datetime",
+  ];
   const NODE_ICON_CHOICES = [
     { icon: "fa-diagram-project", label: "Project" },
     { icon: "fa-layer-group", label: "Group" },
@@ -62,17 +94,28 @@ try {
     { key: "slate", value: "#94a3b8" },
   ];
   const SCRIPT_LANGUAGES = [
-    ["html", "HTML"], ["javascript", "JavaScript"], ["css", "CSS"],
-    ["python", "Python"], ["rust", "Rust"], ["c", "C"],
-    ["cpp", "C++"], ["csharp", "C#"], ["objective-c", "Objective-C"],
-    ["lua", "Lua"], ["luau", "Luau"], ["markdown", "Markdown"], ["json", "JSON"], ["yaml", "YAML"],
+    ["html", "HTML"],
+    ["javascript", "JavaScript"],
+    ["css", "CSS"],
+    ["python", "Python"],
+    ["rust", "Rust"],
+    ["c", "C"],
+    ["cpp", "C++"],
+    ["csharp", "C#"],
+    ["objective-c", "Objective-C"],
+    ["lua", "Lua"],
+    ["luau", "Luau"],
+    ["markdown", "Markdown"],
+    ["json", "JSON"],
+    ["yaml", "YAML"],
   ];
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [
     ...root.querySelectorAll(selector),
   ];
   const shortcutIdInput = $("#node-shortcut-id");
-  if (shortcutIdInput) shortcutIdInput.setAttribute("pattern", "[A-Za-z0-9_\\-]*");
+  if (shortcutIdInput)
+    shortcutIdInput.setAttribute("pattern", "[A-Za-z0-9_\\-]*");
   const uid = (prefix) =>
     `${prefix}_${crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).slice(2)}`}`;
   const now = () => new Date().toISOString();
@@ -176,8 +219,13 @@ try {
     }
   }
   function defaultLocale() {
-    const preferred = [...(navigator.languages || []), navigator.language || ""];
-    return preferred.some((value) => /^pt(?:-|$)/i.test(value)) ? "pt-BR" : "en";
+    const preferred = [
+      ...(navigator.languages || []),
+      navigator.language || "",
+    ];
+    return preferred.some((value) => /^pt(?:-|$)/i.test(value))
+      ? "pt-BR"
+      : "en";
   }
   function persistLocalePreference(value) {
     try {
@@ -189,37 +237,75 @@ try {
   function readScriptLanguagePreference() {
     try {
       const value = localStorage.getItem(SCRIPT_LANGUAGE_KEY);
-      return SCRIPT_LANGUAGES.some(([id]) => id === value) ? value : "javascript";
+      return SCRIPT_LANGUAGES.some(([id]) => id === value)
+        ? value
+        : "javascript";
     } catch {
       return "javascript";
     }
   }
   function persistScriptLanguagePreference(value) {
     if (!SCRIPT_LANGUAGES.some(([id]) => id === value)) return;
-    try { localStorage.setItem(SCRIPT_LANGUAGE_KEY, value); } catch { /* The node still retains its language for this session. */ }
+    try {
+      localStorage.setItem(SCRIPT_LANGUAGE_KEY, value);
+    } catch {
+      /* The node still retains its language for this session. */
+    }
   }
   let lastScriptLanguage = readScriptLanguagePreference();
   function readPanelPreferences() {
     try {
-      const stored = JSON.parse(localStorage.getItem(PANEL_PREFERENCES_KEY) || "null");
+      const stored = JSON.parse(
+        localStorage.getItem(PANEL_PREFERENCES_KEY) || "null",
+      );
       return {
-        sidebarWidth: Math.max(210, Math.min(440, Number(stored?.sidebarWidth) || 250)),
-        inspectorWidth: Math.max(220, Math.min(440, Number(stored?.inspectorWidth) || 292)),
-        inspectorFloatLeft: Number.isFinite(stored?.inspectorFloatLeft) ? stored.inspectorFloatLeft : null,
-        inspectorFloatTop: Number.isFinite(stored?.inspectorFloatTop) ? stored.inspectorFloatTop : null,
-        inspectorFloatWidth: Math.max(280, Math.min(860, Number(stored?.inspectorFloatWidth) || 420)),
-        inspectorFloatHeight: Math.max(320, Math.min(900, Number(stored?.inspectorFloatHeight) || 620)),
-        inspectorFloatUserPositioned: Boolean(stored?.inspectorFloatUserPositioned),
+        sidebarWidth: Math.max(
+          210,
+          Math.min(440, Number(stored?.sidebarWidth) || 250),
+        ),
+        inspectorWidth: Math.max(
+          220,
+          Math.min(440, Number(stored?.inspectorWidth) || 292),
+        ),
+        inspectorFloatLeft: Number.isFinite(stored?.inspectorFloatLeft)
+          ? stored.inspectorFloatLeft
+          : null,
+        inspectorFloatTop: Number.isFinite(stored?.inspectorFloatTop)
+          ? stored.inspectorFloatTop
+          : null,
+        inspectorFloatWidth: Math.max(
+          280,
+          Math.min(860, Number(stored?.inspectorFloatWidth) || 420),
+        ),
+        inspectorFloatHeight: Math.max(
+          320,
+          Math.min(900, Number(stored?.inspectorFloatHeight) || 620),
+        ),
+        inspectorFloatUserPositioned: Boolean(
+          stored?.inspectorFloatUserPositioned,
+        ),
         hidden: Boolean(stored?.hidden),
         inspectorDocked: stored?.inspectorDocked !== false,
       };
     } catch {
-      return { sidebarWidth: 250, inspectorWidth: 292, inspectorFloatLeft: null, inspectorFloatTop: null, inspectorFloatWidth: 420, inspectorFloatHeight: 620, inspectorFloatUserPositioned: false, hidden: false, inspectorDocked: true };
+      return {
+        sidebarWidth: 250,
+        inspectorWidth: 292,
+        inspectorFloatLeft: null,
+        inspectorFloatTop: null,
+        inspectorFloatWidth: 420,
+        inspectorFloatHeight: 620,
+        inspectorFloatUserPositioned: false,
+        hidden: false,
+        inspectorDocked: true,
+      };
     }
   }
   let panelPreferences = readPanelPreferences();
   const storedLocale = readLocalePreference();
-  let locale = ["en", "pt-BR"].includes(storedLocale) ? storedLocale : defaultLocale();
+  let locale = ["en", "pt-BR"].includes(storedLocale)
+    ? storedLocale
+    : defaultLocale();
   let translations = {};
   const mediaPreviewCache = new Map();
 
@@ -228,14 +314,23 @@ try {
   const edgeLayer = $("#edge-layer");
   const PROJECTIUM_BASE_URL = "https://mrjuaumbr.github.io/Projectium/";
   const MAX_SHARE_URL_LENGTH = getURLCharacterLimit();
+  console.log("Browser Max Share URL Lenght: " + MAX_SHARE_URL_LENGTH);
   let lastCanvasPointer = null;
   let commandPaletteWorldPosition = null;
-  canvas.addEventListener("pointermove", (event) => {
-    lastCanvasPointer = { x: event.clientX, y: event.clientY };
-  }, { passive: true });
-  canvas.addEventListener("pointerdown", (event) => {
-    lastCanvasPointer = { x: event.clientX, y: event.clientY };
-  }, { passive: true });
+  canvas.addEventListener(
+    "pointermove",
+    (event) => {
+      lastCanvasPointer = { x: event.clientX, y: event.clientY };
+    },
+    { passive: true },
+  );
+  canvas.addEventListener(
+    "pointerdown",
+    (event) => {
+      lastCanvasPointer = { x: event.clientX, y: event.clientY };
+    },
+    { passive: true },
+  );
   function worldPositionFromClient(point) {
     const rect = canvas.getBoundingClientRect();
     const zoom = Math.max(0.1, Number(doc.viewport.zoom) || 1);
@@ -247,7 +342,8 @@ try {
   async function loadLocale() {
     try {
       const response = await fetch(`locales/${locale}.json`);
-      if (!response.ok) throw new Error(`Locale request failed: ${response.status}`);
+      if (!response.ok)
+        throw new Error(`Locale request failed: ${response.status}`);
       translations = await response.json();
       applyLocale();
       applyPanelPreferences();
@@ -255,8 +351,13 @@ try {
       if (selectedId) updateInspector();
       $("#loading-skeleton")?.remove();
       if (!workspaceSelected) {
-        if (!riskAcknowledged()) { $("#storage-risk-copy").hidden = false; $("#storage-risk-ack-row").hidden = false; }
-        else { $("#storage-risk-copy").hidden = true; $("#storage-risk-ack-row").hidden = true; }
+        if (!riskAcknowledged()) {
+          $("#storage-risk-copy").hidden = false;
+          $("#storage-risk-ack-row").hidden = false;
+        } else {
+          $("#storage-risk-copy").hidden = true;
+          $("#storage-risk-ack-row").hidden = true;
+        }
         await refreshWorkspaceChoices();
         $("#workspace-dialog").showModal();
       }
@@ -270,12 +371,56 @@ try {
   }
   const DATETIME_TRANSLATION_FALLBACKS = {
     en: {
-      "datetime.title": "Date and time", "datetime.source": "Time source", "datetime.current": "Use current date and time", "datetime.custom": "Choose a date and time", "datetime.value": "Chosen date and time", "datetime.dateFormat": "Date format", "datetime.locale": "Browser locale", "datetime.mdy": "Month / day / year", "datetime.dmy": "Day / month / year", "datetime.ymd": "Year / month / day", "datetime.iso": "ISO 8601", "datetime.showDate": "Show date", "datetime.showTime": "Show time", "datetime.timeFormat": "Clock format", "datetime.24h": "24-hour", "datetime.12h": "12-hour",
-      "shortcut.targets": "Linked nodes", "shortcut.selectTarget": "Select a destination…", "shortcut.addTarget": "Add destination", "shortcut.removeTarget": "Remove destination", "shortcut.hint": "Choose one or more nodes to open from this shortcut.", "shortcut.id": "Reference / anchor ID", "shortcut.idHint": "Use it in the URL as #my-node-1. Leave empty to use the internal ID.",
+      "datetime.title": "Date and time",
+      "datetime.source": "Time source",
+      "datetime.current": "Use current date and time",
+      "datetime.custom": "Choose a date and time",
+      "datetime.value": "Chosen date and time",
+      "datetime.dateFormat": "Date format",
+      "datetime.locale": "Browser locale",
+      "datetime.mdy": "Month / day / year",
+      "datetime.dmy": "Day / month / year",
+      "datetime.ymd": "Year / month / day",
+      "datetime.iso": "ISO 8601",
+      "datetime.showDate": "Show date",
+      "datetime.showTime": "Show time",
+      "datetime.timeFormat": "Clock format",
+      "datetime.24h": "24-hour",
+      "datetime.12h": "12-hour",
+      "shortcut.targets": "Linked nodes",
+      "shortcut.selectTarget": "Select a destination…",
+      "shortcut.addTarget": "Add destination",
+      "shortcut.removeTarget": "Remove destination",
+      "shortcut.hint": "Choose one or more nodes to open from this shortcut.",
+      "shortcut.id": "Reference / anchor ID",
+      "shortcut.idHint":
+        "Use it in the URL as #my-node-1. Leave empty to use the internal ID.",
     },
     "pt-BR": {
-      "datetime.title": "Data e hora", "datetime.source": "Origem da data e hora", "datetime.current": "Usar data e hora atuais", "datetime.custom": "Escolher data e hora", "datetime.value": "Data e hora escolhidas", "datetime.dateFormat": "Formato da data", "datetime.locale": "Idioma do navegador", "datetime.mdy": "Mês / dia / ano", "datetime.dmy": "Dia / mês / ano", "datetime.ymd": "Ano / mês / dia", "datetime.iso": "ISO 8601", "datetime.showDate": "Mostrar data", "datetime.showTime": "Mostrar horário", "datetime.timeFormat": "Formato do relógio", "datetime.24h": "24 horas", "datetime.12h": "12 horas",
-      "shortcut.targets": "Nodes vinculados", "shortcut.selectTarget": "Selecione um destino…", "shortcut.addTarget": "Adicionar destino", "shortcut.removeTarget": "Remover destino", "shortcut.hint": "Escolha um ou mais nodes para abrir por este atalho.", "shortcut.id": "ID de referência / âncora", "shortcut.idHint": "Use na URL como #my-node-1. Deixe vazio para usar o ID interno.",
+      "datetime.title": "Data e hora",
+      "datetime.source": "Origem da data e hora",
+      "datetime.current": "Usar data e hora atuais",
+      "datetime.custom": "Escolher data e hora",
+      "datetime.value": "Data e hora escolhidas",
+      "datetime.dateFormat": "Formato da data",
+      "datetime.locale": "Idioma do navegador",
+      "datetime.mdy": "Mês / dia / ano",
+      "datetime.dmy": "Dia / mês / ano",
+      "datetime.ymd": "Ano / mês / dia",
+      "datetime.iso": "ISO 8601",
+      "datetime.showDate": "Mostrar data",
+      "datetime.showTime": "Mostrar horário",
+      "datetime.timeFormat": "Formato do relógio",
+      "datetime.24h": "24 horas",
+      "datetime.12h": "12 horas",
+      "shortcut.targets": "Nodes vinculados",
+      "shortcut.selectTarget": "Selecione um destino…",
+      "shortcut.addTarget": "Adicionar destino",
+      "shortcut.removeTarget": "Remover destino",
+      "shortcut.hint": "Escolha um ou mais nodes para abrir por este atalho.",
+      "shortcut.id": "ID de referência / âncora",
+      "shortcut.idHint":
+        "Use na URL como #my-node-1. Deixe vazio para usar o ID interno.",
     },
   };
   function t(key) {
@@ -285,10 +430,10 @@ try {
   }
   function applyLocale() {
     document.documentElement.lang = locale === "pt-BR" ? "pt-BR" : "en";
-    $$('[data-i18n]').forEach((element) => {
+    $$("[data-i18n]").forEach((element) => {
       element.textContent = t(element.dataset.i18n);
     });
-    $$('[data-i18n-aria]').forEach((element) => {
+    $$("[data-i18n-aria]").forEach((element) => {
       element.setAttribute("aria-label", t(element.dataset.i18nAria));
     });
     $("#command-search").placeholder = t("palette.placeholder");
@@ -318,18 +463,33 @@ try {
       const ids = new Set();
       if (!Array.isArray(items)) return [];
       const normalizeItem = (raw, childrenAllowed) => {
-        const source = typeof raw === "string" ? { text: raw } : raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
+        const source =
+          typeof raw === "string"
+            ? { text: raw }
+            : raw && typeof raw === "object" && !Array.isArray(raw)
+              ? raw
+              : null;
         if (!source) return null;
-        let id = typeof source.id === "string" && source.id ? source.id : uid(prefix);
+        let id =
+          typeof source.id === "string" && source.id ? source.id : uid(prefix);
         while (ids.has(id)) id = uid(prefix);
         ids.add(id);
-        const item = { id, text: String(source.text || ""), completed: Boolean(source.completed), collapsed: childrenAllowed && Boolean(source.collapsed) };
+        const item = {
+          id,
+          text: String(source.text || ""),
+          completed: Boolean(source.completed),
+          collapsed: childrenAllowed && Boolean(source.collapsed),
+        };
         if (childrenAllowed && Array.isArray(source.children)) {
-          item.children = source.children.map((child) => normalizeItem(child, false)).filter(Boolean);
+          item.children = source.children
+            .map((child) => normalizeItem(child, false))
+            .filter(Boolean);
         }
         return item;
       };
-      return items.map((item) => normalizeItem(item, allowChildren)).filter(Boolean);
+      return items
+        .map((item) => normalizeItem(item, allowChildren))
+        .filter(Boolean);
     };
     value.nodes = value.nodes.map((node) => ({
       completedAt: null,
@@ -363,21 +523,55 @@ try {
       items: normalizeChecklistItems(node.items, "item", node.type === "todo"),
       subtasks: normalizeChecklistItems(node.subtasks, "subtask"),
       chart: {
-        type: ["pie", "bar", "line"].includes(node.chart?.type) ? node.chart.type : "bar",
+        type: ["pie", "bar", "line"].includes(node.chart?.type)
+          ? node.chart.type
+          : "bar",
         data: Array.isArray(node.chart?.data)
-          ? node.chart.data.filter((point) => point && Number.isFinite(Number(point.value))).slice(0, 12).map((point, index) => ({
-            label: String(point.label || `Item ${index + 1}`),
-            value: Number(point.value),
-          }))
+          ? node.chart.data
+              .filter((point) => point && Number.isFinite(Number(point.value)))
+              .slice(0, 12)
+              .map((point, index) => ({
+                label: String(point.label || `Item ${index + 1}`),
+                value: Number(point.value),
+              }))
           : [],
       },
       shortcutId: String(node.shortcutId || ""),
-      shortcutTargets: Array.isArray(node.shortcutTargets) ? [...new Set(node.shortcutTargets.filter((id) => typeof id === "string" && value.nodes.some((target) => target.id === id)))] : [],
-      contactEntries: Array.isArray(node.contactEntries) ? node.contactEntries.filter((item) => item && typeof item.service === "string" && typeof item.url === "string").map((item) => ({ service: item.service, url: item.url })) : [],
-      dateFormat: ["locale", "mdy", "dmy", "ymd", "iso"].includes(node.dateFormat) ? node.dateFormat : "locale",
+      shortcutTargets: Array.isArray(node.shortcutTargets)
+        ? [
+            ...new Set(
+              node.shortcutTargets.filter(
+                (id) =>
+                  typeof id === "string" &&
+                  value.nodes.some((target) => target.id === id),
+              ),
+            ),
+          ]
+        : [],
+      contactEntries: Array.isArray(node.contactEntries)
+        ? node.contactEntries
+            .filter(
+              (item) =>
+                item &&
+                typeof item.service === "string" &&
+                typeof item.url === "string",
+            )
+            .map((item) => ({ service: item.service, url: item.url }))
+        : [],
+      dateFormat: ["locale", "mdy", "dmy", "ymd", "iso"].includes(
+        node.dateFormat,
+      )
+        ? node.dateFormat
+        : "locale",
       datetimeMode: node.datetimeMode === "custom" ? "custom" : "current",
-      datetimeValue: typeof node.datetimeValue === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(node.datetimeValue) ? node.datetimeValue : "",
-      showDate: node.showDate !== false || node.showTime === false, showTime: node.showTime !== false || node.showDate === false, timeFormat: node.timeFormat === "12" ? "12" : "24",
+      datetimeValue:
+        typeof node.datetimeValue === "string" &&
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(node.datetimeValue)
+          ? node.datetimeValue
+          : "",
+      showDate: node.showDate !== false || node.showTime === false,
+      showTime: node.showTime !== false || node.showDate === false,
+      timeFormat: node.timeFormat === "12" ? "12" : "24",
     }));
     value.edges = value.edges.map((edge) => ({ kind: "relates", ...edge }));
     return value;
@@ -395,35 +589,39 @@ try {
             : type === "todo"
               ? "Planning"
               : type === "chart"
-              ? "Analytics"
-              : type === "shortcut"
-                ? "Navigation"
-                : type === "media"
-                  ? "Media"
-                  : type === "contacts" ? "Contacts"
-        : type === "datetime" ? "Datetime"
-              : "Ideation";
+                ? "Analytics"
+                : type === "shortcut"
+                  ? "Navigation"
+                  : type === "media"
+                    ? "Media"
+                    : type === "contacts"
+                      ? "Contacts"
+                      : type === "datetime"
+                        ? "Datetime"
+                        : "Ideation";
   }
   function iconForType(type) {
     return type === "task"
       ? "fa-diagram-project"
       : type === "group"
         ? "fa-layer-group"
-      : type === "reference"
-        ? "fa-link"
-        : type === "script"
-          ? "fa-code"
-          : type === "todo"
-            ? "fa-list-check"
-            : type === "chart"
-              ? "fa-chart-pie"
-              : type === "shortcut"
-                ? "fa-arrow-up-right-from-square"
-                : type === "media"
-                  ? "fa-photo-film"
-                  : type === "contacts" ? "fa-address-book"
-                    : type === "datetime" ? "fa-calendar-days"
-              : "fa-lightbulb";
+        : type === "reference"
+          ? "fa-link"
+          : type === "script"
+            ? "fa-code"
+            : type === "todo"
+              ? "fa-list-check"
+              : type === "chart"
+                ? "fa-chart-pie"
+                : type === "shortcut"
+                  ? "fa-arrow-up-right-from-square"
+                  : type === "media"
+                    ? "fa-photo-film"
+                    : type === "contacts"
+                      ? "fa-address-book"
+                      : type === "datetime"
+                        ? "fa-calendar-days"
+                        : "fa-lightbulb";
   }
 
   function safeReferenceUrl(value) {
@@ -438,18 +636,30 @@ try {
   }
 
   function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, (character) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-    })[character]);
+    return String(value).replace(
+      /[&<>"']/g,
+      (character) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[character],
+    );
   }
 
   function appendMarkdownInline(parent, source) {
-    const pattern = /(`[^`\n]+`|\[[^\]\n]+\]\([^\s)]+\)|\*\*(?:(?!\*\*)[^\n])+\*\*|__(?:(?!__)[^\n])+__|~~[^~\n]+~~|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
+    const pattern =
+      /(`[^`\n]+`|\[[^\]\n]+\]\([^\s)]+\)|\*\*(?:(?!\*\*)[^\n])+\*\*|__(?:(?!__)[^\n])+__|~~[^~\n]+~~|\*[^*\n]+\*|(?<!\w)_[^_\n]+_(?!\w))/g;
     let cursor = 0;
     for (const match of String(source).matchAll(pattern)) {
       const token = match[0];
       const start = match.index;
-      if (start > cursor) parent.appendChild(document.createTextNode(source.slice(cursor, start)));
+      if (start > cursor)
+        parent.appendChild(
+          document.createTextNode(source.slice(cursor, start)),
+        );
       if (token.startsWith("`")) {
         const code = document.createElement("code");
         code.textContent = token.slice(1, -1);
@@ -460,42 +670,60 @@ try {
         if (!href) parent.appendChild(document.createTextNode(token));
         else {
           const link = document.createElement("a");
-          link.href = href; link.target = "_blank"; link.rel = "noopener noreferrer";
+          link.href = href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
           appendMarkdownInline(link, parts[1]);
           parent.appendChild(link);
         }
       } else {
-        const delimiter = token.startsWith("**") ? 2 : token.startsWith("__") || token.startsWith("~~") ? 2 : 1;
+        const delimiter = token.startsWith("**")
+          ? 2
+          : token.startsWith("__") || token.startsWith("~~")
+            ? 2
+            : 1;
         const content = token.slice(delimiter, -delimiter);
-        const element = token.startsWith("**") || token.startsWith("__") ? "strong"
-          : token.startsWith("~~") ? "del" : "em";
+        const element =
+          token.startsWith("**") || token.startsWith("__")
+            ? "strong"
+            : token.startsWith("~~")
+              ? "del"
+              : "em";
         const formatted = document.createElement(element);
         appendMarkdownInline(formatted, content);
         parent.appendChild(formatted);
       }
       cursor = start + token.length;
     }
-    if (cursor < source.length) parent.appendChild(document.createTextNode(source.slice(cursor)));
+    if (cursor < source.length)
+      parent.appendChild(document.createTextNode(source.slice(cursor)));
   }
 
   function renderMarkdown(container, value) {
     container.replaceChildren();
     container.classList.add("markdown-body");
-    const lines = String(value ?? "").replace(/\r\n?/g, "\n").split("\n");
-    const isBlockStart = (line) => /^\s{0,3}(?:#{1,6}\s|```|~~~|>\s?|[-*+]\s+|\d+[.)]\s+|(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(line);
+    const lines = String(value ?? "")
+      .replace(/\r\n?/g, "\n")
+      .split("\n");
+    const isBlockStart = (line) =>
+      /^\s{0,3}(?:#{1,6}\s|```|~~~|>\s?|[-*+]\s+|\d+[.)]\s+|(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(
+        line,
+      );
     let index = 0;
     const appendCodeBlock = (target, codeLines) => {
       const pre = document.createElement("pre");
       const code = document.createElement("code");
       code.textContent = codeLines.join("\n");
-      pre.appendChild(code); target.appendChild(pre);
+      pre.appendChild(code);
+      target.appendChild(pre);
     };
     const parseList = (baseIndent, ordered) => {
       const list = document.createElement(ordered ? "ol" : "ul");
       while (index < lines.length) {
         const match = lines[index].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
         const indent = match ? match[1].replace(/\t/g, "    ").length : -1;
-        if (!match || indent !== baseIndent || /^\d/.test(match[2]) !== ordered) break;
+        if (!match || indent !== baseIndent || /^\d/.test(match[2]) !== ordered)
+          break;
         const item = document.createElement("li");
         appendMarkdownInline(item, match[3]);
         index += 1;
@@ -507,7 +735,11 @@ try {
             item.appendChild(parseList(nestedIndent, /^\d/.test(nested[2])));
           } else {
             const continuation = lines[index].match(/^(\s+)(.*)$/);
-            if (!continuation || continuation[1].replace(/\t/g, "    ").length <= baseIndent) break;
+            if (
+              !continuation ||
+              continuation[1].replace(/\t/g, "    ").length <= baseIndent
+            )
+              break;
             item.appendChild(document.createElement("br"));
             appendMarkdownInline(item, continuation[2]);
             index += 1;
@@ -518,12 +750,19 @@ try {
       return list;
     };
     while (index < lines.length) {
-      if (!lines[index].trim()) { index += 1; continue; }
+      if (!lines[index].trim()) {
+        index += 1;
+        continue;
+      }
       if (/^\s{0,3}(?:```|~~~)/.test(lines[index])) {
         const fence = lines[index].trim().slice(0, 3);
         const codeLines = [];
         index += 1;
-        while (index < lines.length && !new RegExp(`^\\s{0,3}${fence}`).test(lines[index])) codeLines.push(lines[index++]);
+        while (
+          index < lines.length &&
+          !new RegExp(`^\\s{0,3}${fence}`).test(lines[index])
+        )
+          codeLines.push(lines[index++]);
         if (index < lines.length) index += 1;
         appendCodeBlock(container, codeLines);
         continue;
@@ -532,33 +771,43 @@ try {
       if (treeLine(lines[index]) || treeLine(lines[index + 1] || "")) {
         const codeLines = [];
         if (!treeLine(lines[index])) codeLines.push(lines[index++]);
-        while (index < lines.length && treeLine(lines[index])) codeLines.push(lines[index++]);
+        while (index < lines.length && treeLine(lines[index]))
+          codeLines.push(lines[index++]);
         appendCodeBlock(container, codeLines);
         continue;
       }
       if (/^(?: {4,}|\t)/.test(lines[index])) {
         const codeLines = [];
-        while (index < lines.length && /^(?: {4,}|\t)/.test(lines[index])) codeLines.push(lines[index++].replace(/^(?: {4}|\t)/, ""));
+        while (index < lines.length && /^(?: {4,}|\t)/.test(lines[index]))
+          codeLines.push(lines[index++].replace(/^(?: {4}|\t)/, ""));
         appendCodeBlock(container, codeLines);
         continue;
       }
       const heading = lines[index].match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
       if (heading) {
         const element = document.createElement(`h${heading[1].length}`);
-        appendMarkdownInline(element, heading[2]); container.appendChild(element); index += 1;
+        appendMarkdownInline(element, heading[2]);
+        container.appendChild(element);
+        index += 1;
         continue;
       }
       if (/^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/.test(lines[index])) {
-        container.appendChild(document.createElement("hr")); index += 1;
+        container.appendChild(document.createElement("hr"));
+        index += 1;
         continue;
       }
       if (/^\s{0,3}>/.test(lines[index])) {
         const quote = document.createElement("blockquote");
         while (index < lines.length && /^\s{0,3}>/.test(lines[index])) {
-          if (quote.childNodes.length) quote.appendChild(document.createElement("br"));
-          appendMarkdownInline(quote, lines[index++].replace(/^\s{0,3}>\s?/, ""));
+          if (quote.childNodes.length)
+            quote.appendChild(document.createElement("br"));
+          appendMarkdownInline(
+            quote,
+            lines[index++].replace(/^\s{0,3}>\s?/, ""),
+          );
         }
-        container.appendChild(quote); continue;
+        container.appendChild(quote);
+        continue;
       }
       const listMatch = lines[index].match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
       if (listMatch) {
@@ -567,7 +816,11 @@ try {
         continue;
       }
       const paragraphLines = [];
-      while (index < lines.length && lines[index].trim() && (paragraphLines.length === 0 || !isBlockStart(lines[index]))) {
+      while (
+        index < lines.length &&
+        lines[index].trim() &&
+        (paragraphLines.length === 0 || !isBlockStart(lines[index]))
+      ) {
         paragraphLines.push(lines[index++]);
       }
       const paragraph = document.createElement("p");
@@ -582,43 +835,65 @@ try {
   function highlightScript(source, language = "javascript") {
     const lang = language === "luau" ? "lua" : language;
     if (lang === "markdown") {
-      return String(source).split("\n").map((line) => {
-        const escaped = escapeHtml(line);
-        if (/^\s{0,3}#{1,6}\s/.test(line)) return `<span class="syntax-tag">${escaped}</span>`;
-        if (/^\s{0,3}(?:>|[-*+]\s|\d+\.\s|```|~~~|---\s*$)/.test(line)) return `<span class="syntax-keyword">${escaped}</span>`;
-        return escaped.replace(/(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\[[^\]]+\]\([^)]*\)|\*[^*]+\*)/g, (token) => `<span class="syntax-string">${token}</span>`);
-      }).join("\n");
+      return String(source)
+        .split("\n")
+        .map((line) => {
+          const escaped = escapeHtml(line);
+          if (/^\s{0,3}#{1,6}\s/.test(line))
+            return `<span class="syntax-tag">${escaped}</span>`;
+          if (/^\s{0,3}(?:>|[-*+]\s|\d+\.\s|```|~~~|---\s*$)/.test(line))
+            return `<span class="syntax-keyword">${escaped}</span>`;
+          return escaped.replace(
+            /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\[[^\]]+\]\([^)]*\)|\*[^*]+\*)/g,
+            (token) => `<span class="syntax-string">${token}</span>`,
+          );
+        })
+        .join("\n");
     }
     const keywordSets = {
       html: "DOCTYPE html head body title meta link script style div span main section article header footer form input button a img ul li h1 h2 h3 p",
-      javascript: "async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new of return static super switch this throw try typeof var void while with yield true false null undefined",
+      javascript:
+        "async await break case catch class const continue debugger default delete do else export extends finally for from function if import in instanceof let new of return static super switch this throw try typeof var void while with yield true false null undefined",
       css: "important media supports keyframes from to and not only screen root hover focus active before after",
-      python: "and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield True False None self",
+      python:
+        "and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield True False None self",
       rust: "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type union unsafe use where while",
       c: "auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while _Bool _Complex _Imaginary",
       cpp: "alignas alignof and asm auto bool break case catch char class const constexpr const_cast continue decltype default delete do double dynamic_cast else enum explicit export extern false float for friend goto if inline int long mutable namespace new noexcept not nullptr operator or private protected public register reinterpret_cast return short signed sizeof static static_cast struct switch template this thread_local throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while",
-      csharp: "abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while",
-      "objective-c": "auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while id self nil YES NO @interface @implementation @end @property @synthesize @dynamic @selector @protocol @class @import",
+      csharp:
+        "abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while",
+      "objective-c":
+        "auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while id self nil YES NO @interface @implementation @end @property @synthesize @dynamic @selector @protocol @class @import",
       lua: "and break do else elseif end false for function if in local nil not or repeat return then true until while continue type export typeof",
       json: "true false null",
       yaml: "true false null yes no on off",
     };
     const keywords = (keywordSets[lang] || keywordSets.javascript)
-      .split(/\s+/).filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-    const comments = lang === "html"
-      ? "<!--[\\s\\S]*?-->"
-      : lang === "json"
-        ? "(?!)"
-      : lang === "yaml"
-        ? "#[^\\n]*"
-      : lang === "python"
-        ? "#[^\\n]*|\\x22\\x22\\x22[\\s\\S]*?\\x22\\x22\\x22|\\x27\\x27\\x27[\\s\\S]*?\\x27\\x27\\x27"
-        : lang === "lua"
-          ? "--(?:\\[\\[[\\s\\S]*?\\]\\]|[^\\n]*)"
-          : "(?:\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*)";
-    const strings = "(?:\\x22(?:\\\\.|[^\\x22\\\\])*\\x22|\\x27(?:\\\\.|[^\\x27\\\\])*\\x27|`(?:\\\\.|[^`\\\\])*`)";
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("|");
+    const comments =
+      lang === "html"
+        ? "<!--[\\s\\S]*?-->"
+        : lang === "json"
+          ? "(?!)"
+          : lang === "yaml"
+            ? "#[^\\n]*"
+            : lang === "python"
+              ? "#[^\\n]*|\\x22\\x22\\x22[\\s\\S]*?\\x22\\x22\\x22|\\x27\\x27\\x27[\\s\\S]*?\\x27\\x27\\x27"
+              : lang === "lua"
+                ? "--(?:\\[\\[[\\s\\S]*?\\]\\]|[^\\n]*)"
+                : "(?:\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*)";
+    const strings =
+      "(?:\\x22(?:\\\\.|[^\\x22\\\\])*\\x22|\\x27(?:\\\\.|[^\\x27\\\\])*\\x27|`(?:\\\\.|[^`\\\\])*`)";
     const tag = lang === "html" ? "(?:<![^>]*>|<\\/?[A-Za-z][^>]*>)" : "(?!)";
-    const key = lang === "json" ? "\\x22(?:\\\\.|[^\\x22\\\\])*\\x22(?=\\s*:)" : lang === "yaml" ? "^[ \\t]*[\\w.-]+(?=\\s*:)" : "(?!)";
+    const key =
+      lang === "json"
+        ? "\\x22(?:\\\\.|[^\\x22\\\\])*\\x22(?=\\s*:)"
+        : lang === "yaml"
+          ? "^[ \\t]*[\\w.-]+(?=\\s*:)"
+          : "(?!)";
     const regex = new RegExp(
       `(${comments})|(${key})|(${strings})|(${tag})|(\\b(?:0[xX][\\da-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b)|(\\b(?:${keywords})\\b)|(\\b[A-Za-z_$][\\w$]*(?=\\s*\\())`,
       "gm",
@@ -628,7 +903,19 @@ try {
     for (const match of source.matchAll(regex)) {
       output += escapeHtml(source.slice(cursor, match.index));
       const token = match[0];
-      const className = match[1] ? "comment" : match[2] ? "tag" : match[3] ? "string" : match[4] ? "tag" : match[5] ? "number" : match[6] ? "keyword" : "function";
+      const className = match[1]
+        ? "comment"
+        : match[2]
+          ? "tag"
+          : match[3]
+            ? "string"
+            : match[4]
+              ? "tag"
+              : match[5]
+                ? "number"
+                : match[6]
+                  ? "keyword"
+                  : "function";
       output += `<span class="syntax-${className}">${escapeHtml(token)}</span>`;
       cursor = match.index + token.length;
     }
@@ -639,7 +926,10 @@ try {
     const textarea = $("#script-code");
     const code = $("#code-highlight");
     if (!textarea || !code) return;
-    code.innerHTML = highlightScript(textarea.value, $("#script-language").value);
+    code.innerHTML = highlightScript(
+      textarea.value,
+      $("#script-language").value,
+    );
     if (textarea.value.endsWith("\n")) code.innerHTML += " ";
     const backdrop = $(".code-editor-highlight");
     backdrop.scrollTop = textarea.scrollTop;
@@ -658,17 +948,22 @@ try {
       const lines = value.slice(lineStart, lineEnd).split("\n");
       let removedBeforeStart = 0;
       let removedTotal = 0;
-      const updated = lines.map((line, index) => {
-        if (!outdent) return `  ${line}`;
-        const match = line.match(/^(?:\t| {1,2})/);
-        const removed = match ? match[0].length : 0;
-        if (index === 0) removedBeforeStart = removed;
-        removedTotal += removed;
-        return line.slice(removed);
-      }).join("\n");
+      const updated = lines
+        .map((line, index) => {
+          if (!outdent) return `  ${line}`;
+          const match = line.match(/^(?:\t| {1,2})/);
+          const removed = match ? match[0].length : 0;
+          if (index === 0) removedBeforeStart = removed;
+          removedTotal += removed;
+          return line.slice(removed);
+        })
+        .join("\n");
       textarea.setRangeText(updated, lineStart, lineEnd, "select");
       if (outdent) {
-        textarea.setSelectionRange(Math.max(lineStart, start - removedBeforeStart), Math.max(lineStart, end - removedTotal));
+        textarea.setSelectionRange(
+          Math.max(lineStart, start - removedBeforeStart),
+          Math.max(lineStart, end - removedTotal),
+        );
       } else {
         textarea.setSelectionRange(start + 2, end + 2 * lines.length);
       }
@@ -680,40 +975,63 @@ try {
   }
 
   function isManualBackupRecent() {
-    return Boolean(lastManualBackupAt && Date.now() - Date.parse(lastManualBackupAt) < 7 * 24 * 60 * 60 * 1000);
+    return Boolean(
+      lastManualBackupAt &&
+      Date.now() - Date.parse(lastManualBackupAt) < 7 * 24 * 60 * 60 * 1000,
+    );
   }
   async function updateStorageStatus() {
     if (!storageBootstrap) return;
     try {
       storageStatusSnapshot = await WorkspaceStorage.storageStatus();
       const on = storageStatusSnapshot.persistent === true;
-      $("#durable-status").textContent = `Durable browser storage: ${on ? "on" : "off"}`;
-      $("#storage-status").textContent = `${storageStatusSnapshot.backend} · ${storageReadOnly ? "read-only tab" : "autosave"}`;
-      const backup = await WorkspaceStorage.manualExportStatus(activeWorkspaceId);
+      $("#durable-status").textContent =
+        `Durable browser storage: ${on ? "on" : "off"}`;
+      $("#storage-status").textContent =
+        `${storageStatusSnapshot.backend} · ${storageReadOnly ? "read-only tab" : "autosave"}`;
+      const backup =
+        await WorkspaceStorage.manualExportStatus(activeWorkspaceId);
       lastManualBackupAt = backup.exportedAt;
       $("#backup-status").textContent = backup.exportedAt
         ? `Last backed up: ${Math.max(0, Math.floor((Date.now() - Date.parse(backup.exportedAt)) / 60000))} min ago`
         : "Last backed up: never";
-    } catch { $("#durable-status").textContent = "Durable browser storage: off"; }
+    } catch {
+      $("#durable-status").textContent = "Durable browser storage: off";
+    }
   }
   function saveSoon() {
-    if (storageReadOnly) { showToast(t("storage.readOnly")); return; }
+    if (storageReadOnly) {
+      showToast(t("storage.readOnly"));
+      return;
+    }
     $("#save-state").classList.add("saving");
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { void saveNow(); }, AUTOSAVE_MS);
+    saveTimer = setTimeout(() => {
+      void saveNow();
+    }, AUTOSAVE_MS);
   }
   async function saveNow() {
     if (!storageBootstrap || storageReadOnly) return null;
     clearTimeout(saveTimer);
     doc.meta.updatedAt = now();
     try {
-      const saved = await WorkspaceStorage.save(doc, { id: activeWorkspaceId, name: doc.meta.workspace || "Meu projeto" });
+      const saved = await WorkspaceStorage.save(doc, {
+        id: activeWorkspaceId,
+        name: doc.meta.workspace || "Meu projeto",
+      });
       activeWorkspaceRecord = saved;
       $("#save-state").classList.remove("saving");
-      $("#save-state").setAttribute("aria-label", `Saved revision ${saved.revision}`);
+      $("#save-state").setAttribute(
+        "aria-label",
+        `Saved revision ${saved.revision}`,
+      );
       if (saved.fileConflict || saved.fileWriteError) {
         $("#storage-recovery-banner").hidden = false;
-        if (saved.fileConflict) { fileConflictStatus = await WorkspaceStorage.getLinkedFileStatus(activeWorkspaceId); $("#workspace-conflict-dialog").showModal(); }
+        if (saved.fileConflict) {
+          fileConflictStatus =
+            await WorkspaceStorage.getLinkedFileStatus(activeWorkspaceId);
+          $("#workspace-conflict-dialog").showModal();
+        }
       }
       await updateStorageStatus();
       return saved;
@@ -727,7 +1045,8 @@ try {
   function shouldWarnBeforeUnload() {
     if (!activeWorkspaceRecord) return true;
     return activeWorkspaceRecord.fileHandleId
-      ? (activeWorkspaceRecord.lastFileWriteRevision || 0) < activeWorkspaceRecord.revision
+      ? (activeWorkspaceRecord.lastFileWriteRevision || 0) <
+          activeWorkspaceRecord.revision
       : !isManualBackupRecent();
   }
   window.addEventListener("beforeunload", (event) => {
@@ -736,11 +1055,14 @@ try {
     event.returnValue = "";
   });
   ["visibilitychange", "pagehide", "beforeunload"].forEach((eventName) => {
-    window.addEventListener(eventName, () => { void WorkspaceStorage.flush?.().catch(() => {}); });
+    window.addEventListener(eventName, () => {
+      void WorkspaceStorage.flush?.().catch(() => {});
+    });
   });
 
   function taskStatus(node) {
-    if (node.type === "todo") return ProjectiumCore.deriveNodeStatus(node, doc.edges, doc.nodes);
+    if (node.type === "todo")
+      return ProjectiumCore.deriveNodeStatus(node, doc.edges, doc.nodes);
     if (node.type !== "task") return null;
     return ProjectiumCore.deriveNodeStatus(node, doc.edges, doc.nodes);
   }
@@ -762,9 +1084,7 @@ try {
   function visibleNodes() {
     let nodes = doc.nodes;
     if (activeView === "done")
-      nodes = nodes.filter(
-        (node) => node.type === "task" && node.completedAt,
-      );
+      nodes = nodes.filter((node) => node.type === "task" && node.completedAt);
     else if (activeView === "blocked")
       nodes = nodes.filter((node) => taskStatus(node) === "blocked");
     else if (activeView !== "all")
@@ -773,9 +1093,28 @@ try {
           node.type !== "task" ||
           ["unlocked", "doing"].includes(taskStatus(node)),
       );
-    const query = String($("#canvas-search")?.value || "").trim().toLocaleLowerCase();
-    if (query) nodes = nodes.filter((node) => [node.title, node.content, node.description, node.type, node.url, node.mediaUrl, ...(node.items || []).flatMap((item) => [item.text, ...(item.children || []).map((child) => child.text)])]
-      .some((value) => String(value || "").toLocaleLowerCase().includes(query)));
+    const query = String($("#canvas-search")?.value || "")
+      .trim()
+      .toLocaleLowerCase();
+    if (query)
+      nodes = nodes.filter((node) =>
+        [
+          node.title,
+          node.content,
+          node.description,
+          node.type,
+          node.url,
+          node.mediaUrl,
+          ...(node.items || []).flatMap((item) => [
+            item.text,
+            ...(item.children || []).map((child) => child.text),
+          ]),
+        ].some((value) =>
+          String(value || "")
+            .toLocaleLowerCase()
+            .includes(query),
+        ),
+      );
     return nodes
       .filter((node) => !hiddenByCollapsedGroup(node))
       .sort((a, b) => {
@@ -787,8 +1126,12 @@ try {
   function render() {
     const activeNodes = visibleNodes();
     const activeIds = new Set(activeNodes.map((node) => node.id));
-    const bundles = ProjectiumCore.bundleVisibleEdges(doc.edges, doc.nodes)
-      .filter((bundle) => activeIds.has(bundle.from.id) && activeIds.has(bundle.to.id));
+    const bundles = ProjectiumCore.bundleVisibleEdges(
+      doc.edges,
+      doc.nodes,
+    ).filter(
+      (bundle) => activeIds.has(bundle.from.id) && activeIds.has(bundle.to.id),
+    );
     const portLayout = ProjectiumCore.layoutConnectionPorts(bundles, doc.nodes);
     let portSizesChanged = false;
     doc.nodes.forEach((node) => {
@@ -816,13 +1159,25 @@ try {
     const renderedNodes = nodesInViewport(activeNodes);
     const visible = new Set(renderedNodes.map((node) => node.id));
     applyViewportTransform();
-    const keepMedia = new Map(renderedNodes.filter((node) => node.type === "media").map((node) => [node.id, node]));
+    const keepMedia = new Map(
+      renderedNodes
+        .filter((node) => node.type === "media")
+        .map((node) => [node.id, node]),
+    );
     [...transform.children].forEach((element) => {
       const id = element.dataset.id;
-      if (!id || !keepMedia.has(id) || element.__projectiumNodeRef !== keepMedia.get(id)) element.remove();
+      if (
+        !id ||
+        !keepMedia.has(id) ||
+        element.__projectiumNodeRef !== keepMedia.get(id)
+      )
+        element.remove();
     });
     renderedNodes.forEach((node) => {
-      let element = node.type === "media" ? $(`.node.media[data-id="${CSS.escape(node.id)}"]`, transform) : null;
+      let element =
+        node.type === "media"
+          ? $(`.node.media[data-id="${CSS.escape(node.id)}"]`, transform)
+          : null;
       if (element) updateMediaNodeElement(element, node);
       else {
         element = createNodeElement(node);
@@ -837,7 +1192,9 @@ try {
         handle.style.top = `${node.y + (node.height || nodeDimensions(node.type).height) - 18}px`;
         handle.style.right = "auto";
         handle.style.bottom = "auto";
-        handle.addEventListener("pointerdown", (event) => beginNodeResize(event, node));
+        handle.addEventListener("pointerdown", (event) =>
+          beginNodeResize(event, node),
+        );
         transform.appendChild(handle);
       }
     });
@@ -850,9 +1207,10 @@ try {
     $("#show-welcome-button").hidden = !empty || !welcomeDismissed;
     $("#node-count-label").textContent =
       `${doc.nodes.length} nodes · ${doc.edges.length} edges`;
-    $("#selection-count").textContent = selectedIds.size > 1
-      ? t("node.selectionCount").replace("{count}", String(selectedIds.size))
-      : "";
+    $("#selection-count").textContent =
+      selectedIds.size > 1
+        ? t("node.selectionCount").replace("{count}", String(selectedIds.size))
+        : "";
     $("#toolbar-view").textContent = {
       next: "NEXT UP",
       blocked: "BLOCKED",
@@ -887,12 +1245,14 @@ try {
     const overscanX = Math.max(280, width * 0.55) / zoom;
     const overscanY = Math.max(240, height * 0.55) / zoom;
     const bounds = {
-      left: (-doc.viewport.x) / zoom - overscanX,
-      top: (-doc.viewport.y) / zoom - overscanY,
+      left: -doc.viewport.x / zoom - overscanX,
+      top: -doc.viewport.y / zoom - overscanY,
       right: (width - doc.viewport.x) / zoom + overscanX,
       bottom: (height - doc.viewport.y) / zoom + overscanY,
     };
-    return nodes.filter((node) => ProjectiumCore.nodeIntersectsViewport(node, bounds));
+    return nodes.filter((node) =>
+      ProjectiumCore.nodeIntersectsViewport(node, bounds),
+    );
   }
   function createNodeElement(node) {
     const el = document.createElement("article");
@@ -909,15 +1269,22 @@ try {
     el.dataset.id = node.id;
     el.tabIndex = 0;
     el.setAttribute("role", "group");
-    el.setAttribute("aria-label", `${label}: ${node.title || t("node.untitled")}`);
+    el.setAttribute(
+      "aria-label",
+      `${label}: ${node.title || t("node.untitled")}`,
+    );
     el.style.width = `${node.width || 194}px`;
     const dimensions = nodeDimensions(node.type);
     el.style.height = `${isGroup && node.collapsed ? Math.max(48, node.connectionPortHeight || 48) : Math.max(isGroup ? 180 : 96, node.height || dimensions.height)}px`;
     el.style.transform = `translate3d(${node.x}px,${node.y}px,0)`;
     const childLayers = isGroup
-      ? doc.nodes.filter((item) => item.parentGroupId === node.id).map((item) => item.zIndex || 0)
+      ? doc.nodes
+          .filter((item) => item.parentGroupId === node.id)
+          .map((item) => item.zIndex || 0)
       : [];
-    el.style.zIndex = String(childLayers.length ? Math.min(...childLayers) - 1 : node.zIndex || 0);
+    el.style.zIndex = String(
+      childLayers.length ? Math.min(...childLayers) - 1 : node.zIndex || 0,
+    );
     if (node.accentColor)
       el.style.setProperty("--node-accent", node.accentColor);
     el.innerHTML = `<div class="node-header${isGroup ? " group-header-drag" : ""}"><i class="node-icon fa-solid ${nodeIcon}" aria-hidden="true"></i><span class="node-type">${label}</span>${node.pinned ? '<i class="node-pin fa-solid fa-thumbtack" aria-label="Pinned"></i>' : ""}${node.type === "task" ? `<span class="node-status ${status}"></span>` : ""}${isGroup ? `<span class="group-child-count">${groupChildren}</span><button class="group-collapse-button" type="button" data-node-control aria-label="${node.collapsed ? t("node.group.expand") : t("node.group.collapse")}" title="${node.collapsed ? t("node.group.expand") : t("node.group.collapse")}"><i class="fa-solid ${node.collapsed ? "fa-chevron-down" : "fa-chevron-up"}" aria-hidden="true"></i></button>` : ""}</div><div class="node-title"></div><div class="node-content"></div>${node.type === "task" ? `<div class="node-footer"><span>${status}</span><span>${node.completedAt ? t("node.completed") : t("node.open")}</span></div>` : ""}${isGroup ? `<button class="node-resize-handle" type="button" data-node-control aria-label="${t("node.group.resize")}" title="${t("node.group.resize")}"><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i></button>` : ""}`;
@@ -935,10 +1302,12 @@ try {
     $(".node-title", el).textContent = node.title || "Sem título";
     const content = $(".node-content", el);
     renderNodeContent(node, content);
-    if (connectMode && connectSource === node.id) el.classList.add("connect-source");
+    if (connectMode && connectSource === node.id)
+      el.classList.add("connect-source");
     el.addEventListener("pointerdown", onNodePointerDown);
     el.addEventListener("dblclick", (event) => {
-      if (!event.target.closest("[data-node-control], a")) selectNode(node.id, true, event);
+      if (!event.target.closest("[data-node-control], a"))
+        selectNode(node.id, true, event);
     });
     el.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -963,20 +1332,46 @@ try {
       }
       if (event.target.closest("[data-node-control], a")) return;
       if (connectMode) handleConnectClick(node.id);
-      else if (event.ctrlKey || event.metaKey) toggleNodeSelection(node.id, event);
-      else if (selectedIds.size > 1 || !selectedIds.has(node.id)) selectNode(node.id, true, event);
+      else if (event.ctrlKey || event.metaKey)
+        toggleNodeSelection(node.id, event);
+      else if (selectedIds.size > 1 || !selectedIds.has(node.id))
+        selectNode(node.id, true, event);
       else openInspectorForNode(node.id, event);
     });
     el.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectNode(node.id, true, event); return; }
-      const vectors = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-      const vector = vectors[event.key]; if (!vector) return;
-      const candidates = visibleNodes().filter((other) => other.id !== node.id).map((other) => {
-        const dx = (other.x + (other.width || 194) / 2) - (node.x + (node.width || 194) / 2);
-        const dy = (other.y + (other.height || 112) / 2) - (node.y + (node.height || 112) / 2);
-        const forward = dx * vector[0] + dy * vector[1];
-        return { other, forward, side: Math.abs(dx * vector[1] - dy * vector[0]) };
-      }).filter((candidate) => candidate.forward > 0).sort((a, b) => (a.side + a.forward * 0.2) - (b.side + b.forward * 0.2));
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectNode(node.id, true, event);
+        return;
+      }
+      const vectors = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      };
+      const vector = vectors[event.key];
+      if (!vector) return;
+      const candidates = visibleNodes()
+        .filter((other) => other.id !== node.id)
+        .map((other) => {
+          const dx =
+            other.x +
+            (other.width || 194) / 2 -
+            (node.x + (node.width || 194) / 2);
+          const dy =
+            other.y +
+            (other.height || 112) / 2 -
+            (node.y + (node.height || 112) / 2);
+          const forward = dx * vector[0] + dy * vector[1];
+          return {
+            other,
+            forward,
+            side: Math.abs(dx * vector[1] - dy * vector[0]),
+          };
+        })
+        .filter((candidate) => candidate.forward > 0)
+        .sort((a, b) => a.side + a.forward * 0.2 - (b.side + b.forward * 0.2));
       if (candidates[0]) {
         event.preventDefault();
         const target = candidates[0].other;
@@ -984,7 +1379,9 @@ try {
         if (targetElement) targetElement.focus();
         else {
           centerOn(target.id);
-          requestAnimationFrame(() => $(`.node[data-id="${CSS.escape(target.id)}"]`)?.focus());
+          requestAnimationFrame(() =>
+            $(`.node[data-id="${CSS.escape(target.id)}"]`)?.focus(),
+          );
         }
       }
     });
@@ -994,8 +1391,10 @@ try {
     });
     $(".node-resize-handle", el)?.addEventListener("keydown", (event) => {
       const steps = {
-        ArrowRight: [20, 0], ArrowLeft: [-20, 0],
-        ArrowDown: [0, 20], ArrowUp: [0, -20],
+        ArrowRight: [20, 0],
+        ArrowLeft: [-20, 0],
+        ArrowDown: [0, 20],
+        ArrowUp: [0, -20],
       };
       const step = steps[event.key];
       if (!step) return;
@@ -1003,8 +1402,14 @@ try {
       pushUndo();
       const minimum = resizeMinimum(node);
       const defaults = nodeDimensions(node.type);
-      node.width = Math.max(minimum.width, (node.width || defaults.width) + step[0]);
-      node.height = Math.max(minimum.height, (node.height || defaults.height) + step[1]);
+      node.width = Math.max(
+        minimum.width,
+        (node.width || defaults.width) + step[0],
+      );
+      node.height = Math.max(
+        minimum.height,
+        (node.height || defaults.height) + step[1],
+      );
       node.updatedAt = now();
       saveSoon();
       render();
@@ -1016,15 +1421,20 @@ try {
     element.classList.toggle("selected", selectedIds.has(node.id));
     element.classList.toggle("pinned", Boolean(node.pinned));
     element.classList.toggle("collapsed", Boolean(node.collapsed));
-    element.setAttribute("aria-label", `${t("node.type.media").toUpperCase()}: ${node.title || t("node.untitled")}`);
+    element.setAttribute(
+      "aria-label",
+      `${t("node.type.media").toUpperCase()}: ${node.title || t("node.untitled")}`,
+    );
     element.style.width = `${node.width || nodeDimensions("media").width}px`;
     element.style.height = `${Math.max(96, node.height || nodeDimensions("media").height)}px`;
     element.style.transform = `translate3d(${node.x}px,${node.y}px,0)`;
     element.style.zIndex = String(node.zIndex || 0);
-    if (node.accentColor) element.style.setProperty("--node-accent", node.accentColor);
+    if (node.accentColor)
+      element.style.setProperty("--node-accent", node.accentColor);
     else element.style.removeProperty("--node-accent");
     const icon = $(".node-icon", element);
-    if (icon) icon.className = `node-icon fa-solid ${NODE_ICON_CHOICES.some((item) => item.icon === node.icon) ? node.icon : iconForType("media")}`;
+    if (icon)
+      icon.className = `node-icon fa-solid ${NODE_ICON_CHOICES.some((item) => item.icon === node.icon) ? node.icon : iconForType("media")}`;
     const title = $(".node-title", element);
     if (title) title.textContent = node.title || t("node.untitled");
     renderMediaPreview(node, $(".node-content", element));
@@ -1032,7 +1442,11 @@ try {
   function drawEdges(visible, bundles, portLayout) {
     edgeGroup.innerHTML = "";
     const hasCycle = ProjectiumCore.hasDependencyCycle(doc.nodes, doc.edges);
-    const visibleNodes = doc.nodes.filter((node) => visible.has(node.id) && !ProjectiumCore.hiddenByCollapsedGroup(node, doc.nodes));
+    const visibleNodes = doc.nodes.filter(
+      (node) =>
+        visible.has(node.id) &&
+        !ProjectiumCore.hiddenByCollapsedGroup(node, doc.nodes),
+    );
     const containsNode = (group, child) => {
       let parentId = child?.parentGroupId;
       const seen = new Set();
@@ -1045,47 +1459,91 @@ try {
     };
     const routeCache = new Map();
     (Array.isArray(bundles) ? bundles : []).forEach((bundle, bundleIndex) => {
-        const { from, to, kind } = bundle;
-        if (!visible.has(from.id) || !visible.has(to.id)) return;
-        const obstacles = visibleNodes.filter((node) => node.id !== from.id && node.id !== to.id && !(node.type === "group" && (containsNode(node, from) || containsNode(node, to))));
-        visibleNodes.filter((group) => group.type === "group" && !group.collapsed && (containsNode(group, from) || containsNode(group, to))).forEach((group) => {
-          obstacles.push({ id: `${group.id}:header`, routingObstacle: true, type: "group-header", x: group.x, y: group.y, width: group.width || nodeDimensions("group").width, height: 46 });
+      const { from, to, kind } = bundle;
+      if (!visible.has(from.id) || !visible.has(to.id)) return;
+      const obstacles = visibleNodes.filter(
+        (node) =>
+          node.id !== from.id &&
+          node.id !== to.id &&
+          !(
+            node.type === "group" &&
+            (containsNode(node, from) || containsNode(node, to))
+          ),
+      );
+      visibleNodes
+        .filter(
+          (group) =>
+            group.type === "group" &&
+            !group.collapsed &&
+            (containsNode(group, from) || containsNode(group, to)),
+        )
+        .forEach((group) => {
+          obstacles.push({
+            id: `${group.id}:header`,
+            routingObstacle: true,
+            type: "group-header",
+            x: group.x,
+            y: group.y,
+            width: group.width || nodeDimensions("group").width,
+            height: 46,
+          });
         });
-        const ports = portLayout?.[bundleIndex];
-        const routeKey = `${kind}:${from.id}>${to.id}:${ports?.from?.x},${ports?.from?.y}:${ports?.to?.x},${ports?.to?.y}:${connectionPreferences().curve}`;
-        let geometry = routeCache.get(routeKey);
-        if (!geometry) { geometry = connectionGeometry(from, to, { x: 0, y: 0 }, obstacles, ports?.from, ports?.to); routeCache.set(routeKey, geometry); }
-        const path = document.createElementNS(
-          "http://www.w3.org/2000/svg",
-          "path",
+      const ports = portLayout?.[bundleIndex];
+      const routeKey = `${kind}:${from.id}>${to.id}:${ports?.from?.x},${ports?.from?.y}:${ports?.to?.x},${ports?.to?.y}:${connectionPreferences().curve}`;
+      let geometry = routeCache.get(routeKey);
+      if (!geometry) {
+        geometry = connectionGeometry(
+          from,
+          to,
+          { x: 0, y: 0 },
+          obstacles,
+          ports?.from,
+          ports?.to,
         );
-        path.setAttribute("d", geometry.path);
-        path.setAttribute("class", kind);
-        if (kind === "depends" && hasCycle) path.classList.add("cycle-warning");
-        path.style.strokeDasharray = connectionDash(kind);
-        path.setAttribute("marker-start", "url(#origin-dot)");
-        path.setAttribute("marker-end", `url(#arrow-${kind})`);
-        path.dataset.id = bundle.edgeIds[0];
-        path.dataset.edgeIds = JSON.stringify(bundle.edgeIds);
-        path.dataset.from = from.id;
-        path.dataset.to = to.id;
-        path.dataset.bundleCount = String(bundle.edgeIds.length);
-        if (bundle.edgeIds.length > 1) path.classList.add("bundled-connection");
-        path.setAttribute("role", "button");
-        path.setAttribute("tabindex", "0");
-        const fromTitle = from.title || from.type;
-        const toTitle = to.title || to.type;
-        path.setAttribute("aria-label", `${fromTitle} → ${toTitle} (${kind})${bundle.edgeIds.length > 1 ? ` · ${bundle.edgeIds.length} conexões` : ""}`);
-        const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-        title.textContent = `From: ${fromTitle} → To: ${toTitle}${bundle.edgeIds.length > 1 ? ` (${bundle.edgeIds.length} connections)` : ""}`;
-        path.appendChild(title);
-        path.addEventListener("keydown", (event) => {
-          if (event.key !== "Delete" && event.key !== "Backspace") return;
-          event.preventDefault(); pushUndo(); const ids = new Set(JSON.parse(path.dataset.edgeIds || "[]")); doc.edges = doc.edges.filter((item) => !ids.has(item.id)); saveSoon(); render();
-        });
-        path.setAttribute("vector-effect", "non-scaling-stroke");
-        edgeGroup.appendChild(path);
+        routeCache.set(routeKey, geometry);
+      }
+      const path = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "path",
+      );
+      path.setAttribute("d", geometry.path);
+      path.setAttribute("class", kind);
+      if (kind === "depends" && hasCycle) path.classList.add("cycle-warning");
+      path.style.strokeDasharray = connectionDash(kind);
+      path.setAttribute("marker-start", "url(#origin-dot)");
+      path.setAttribute("marker-end", `url(#arrow-${kind})`);
+      path.dataset.id = bundle.edgeIds[0];
+      path.dataset.edgeIds = JSON.stringify(bundle.edgeIds);
+      path.dataset.from = from.id;
+      path.dataset.to = to.id;
+      path.dataset.bundleCount = String(bundle.edgeIds.length);
+      if (bundle.edgeIds.length > 1) path.classList.add("bundled-connection");
+      path.setAttribute("role", "button");
+      path.setAttribute("tabindex", "0");
+      const fromTitle = from.title || from.type;
+      const toTitle = to.title || to.type;
+      path.setAttribute(
+        "aria-label",
+        `${fromTitle} → ${toTitle} (${kind})${bundle.edgeIds.length > 1 ? ` · ${bundle.edgeIds.length} conexões` : ""}`,
+      );
+      const title = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "title",
+      );
+      title.textContent = `From: ${fromTitle} → To: ${toTitle}${bundle.edgeIds.length > 1 ? ` (${bundle.edgeIds.length} connections)` : ""}`;
+      path.appendChild(title);
+      path.addEventListener("keydown", (event) => {
+        if (event.key !== "Delete" && event.key !== "Backspace") return;
+        event.preventDefault();
+        pushUndo();
+        const ids = new Set(JSON.parse(path.dataset.edgeIds || "[]"));
+        doc.edges = doc.edges.filter((item) => !ids.has(item.id));
+        saveSoon();
+        render();
       });
+      path.setAttribute("vector-effect", "non-scaling-stroke");
+      edgeGroup.appendChild(path);
+    });
   }
   function updateCounts() {
     const counts = {
@@ -1108,17 +1566,19 @@ try {
   }
   function setSelection(ids, primaryId = null) {
     selectedIds = new Set(ids.filter((id) => getNode(id)));
-    selectedId = primaryId && selectedIds.has(primaryId)
-      ? primaryId
-      : [...selectedIds].at(-1) || null;
+    selectedId =
+      primaryId && selectedIds.has(primaryId)
+        ? primaryId
+        : [...selectedIds].at(-1) || null;
   }
   function openInspectorForNode(id, event = null) {
     const inspector = $("#inspector");
     inspector.classList.add("open");
     if (panelPreferences.inspectorDocked) return;
-    const pointer = Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY)
-      ? { x: event.clientX, y: event.clientY }
-      : null;
+    const pointer =
+      Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY)
+        ? { x: event.clientX, y: event.clientY }
+        : null;
     requestAnimationFrame(() => positionFloatingInspector(id, pointer));
   }
   function positionFloatingInspector(id, pointer = null) {
@@ -1131,14 +1591,29 @@ try {
     }
     if (!inspector.classList.contains("open")) return;
     const margin = 12;
-    const safeTop = Math.min(80, Math.max(margin, window.innerHeight - margin - 1));
+    const safeTop = Math.min(
+      80,
+      Math.max(margin, window.innerHeight - margin - 1),
+    );
     const safeBottom = Math.max(safeTop + 1, window.innerHeight - 42);
     const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
     const maxWidth = Math.min(860, Math.max(1, window.innerWidth - margin * 2));
     const maxHeight = Math.min(900, Math.max(1, safeBottom - safeTop));
-    const width = clamp(panelPreferences.inspectorFloatWidth, Math.min(280, maxWidth), maxWidth);
-    const height = clamp(panelPreferences.inspectorFloatHeight, Math.min(320, maxHeight), maxHeight);
-    if (panelPreferences.inspectorFloatUserPositioned && Number.isFinite(panelPreferences.inspectorFloatLeft) && Number.isFinite(panelPreferences.inspectorFloatTop)) {
+    const width = clamp(
+      panelPreferences.inspectorFloatWidth,
+      Math.min(280, maxWidth),
+      maxWidth,
+    );
+    const height = clamp(
+      panelPreferences.inspectorFloatHeight,
+      Math.min(320, maxHeight),
+      maxHeight,
+    );
+    if (
+      panelPreferences.inspectorFloatUserPositioned &&
+      Number.isFinite(panelPreferences.inspectorFloatLeft) &&
+      Number.isFinite(panelPreferences.inspectorFloatTop)
+    ) {
       applyFloatingInspectorGeometry({
         left: panelPreferences.inspectorFloatLeft,
         top: panelPreferences.inspectorFloatTop,
@@ -1150,22 +1625,46 @@ try {
     const nodeElement = $(`.node[data-id="${CSS.escape(id)}"]`);
     const nodeRect = nodeElement?.getBoundingClientRect();
     const gap = 12;
-    const target = nodeRect || { left: pointer?.x || margin, right: pointer?.x || margin, top: pointer?.y || margin, bottom: pointer?.y || margin, width: 0, height: 0 };
-    const anchor = pointer || { x: target.left + target.width / 2, y: target.top + target.height / 2 };
+    const target = nodeRect || {
+      left: pointer?.x || margin,
+      right: pointer?.x || margin,
+      top: pointer?.y || margin,
+      bottom: pointer?.y || margin,
+      width: 0,
+      height: 0,
+    };
+    const anchor = pointer || {
+      x: target.left + target.width / 2,
+      y: target.top + target.height / 2,
+    };
     const candidates = [];
     const addCandidate = (x, y, candidateWidth, candidateHeight) => {
-      if (candidateWidth < Math.min(180, window.innerWidth - margin * 2) || candidateHeight < Math.min(120, window.innerHeight - margin * 2)) return;
+      if (
+        candidateWidth < Math.min(180, window.innerWidth - margin * 2) ||
+        candidateHeight < Math.min(120, window.innerHeight - margin * 2)
+      )
+        return;
       const candidate = {
         x: clamp(x, margin, window.innerWidth - candidateWidth - margin),
         y: clamp(y, safeTop, safeBottom - candidateHeight),
         width: candidateWidth,
         height: candidateHeight,
       };
-      if (nodeRect && candidate.x < nodeRect.right + gap && candidate.x + candidate.width > nodeRect.left - gap &&
-        candidate.y < nodeRect.bottom + gap && candidate.y + candidate.height > nodeRect.top - gap) return;
+      if (
+        nodeRect &&
+        candidate.x < nodeRect.right + gap &&
+        candidate.x + candidate.width > nodeRect.left - gap &&
+        candidate.y < nodeRect.bottom + gap &&
+        candidate.y + candidate.height > nodeRect.top - gap
+      )
+        return;
       candidates.push(candidate);
     };
-    const vertical = clamp(anchor.y - height * 0.22, safeTop, safeBottom - height);
+    const vertical = clamp(
+      anchor.y - height * 0.22,
+      safeTop,
+      safeBottom - height,
+    );
     if (!nodeRect) addCandidate(anchor.x + gap, anchor.y + gap, width, height);
     else {
       const rightX = target.right + gap;
@@ -1175,17 +1674,36 @@ try {
       addCandidate(target.left - gap - leftWidth, vertical, leftWidth, height);
       const belowY = target.bottom + gap;
       const belowHeight = Math.min(height, safeBottom - gap - belowY);
-      const horizontal = clamp(target.left + (target.width - width) / 2, margin, window.innerWidth - width - margin);
+      const horizontal = clamp(
+        target.left + (target.width - width) / 2,
+        margin,
+        window.innerWidth - width - margin,
+      );
       addCandidate(horizontal, belowY, width, belowHeight);
       const aboveHeight = Math.min(height, target.top - gap - safeTop);
-      addCandidate(horizontal, target.top - gap - aboveHeight, width, aboveHeight);
+      addCandidate(
+        horizontal,
+        target.top - gap - aboveHeight,
+        width,
+        aboveHeight,
+      );
       addCandidate(anchor.x + gap, anchor.y + gap, width, height);
     }
-    if (!candidates.length) addCandidate(anchor.x - width / 2, anchor.y - height / 2, width, height);
+    if (!candidates.length)
+      addCandidate(anchor.x - width / 2, anchor.y - height / 2, width, height);
     if (!candidates.length) return;
     const pool = candidates;
     pool.sort((a, b) => {
-      const distance = ({ x, y, width: candidateWidth, height: candidateHeight }) => Math.hypot(x + candidateWidth / 2 - anchor.x, y + candidateHeight / 2 - anchor.y);
+      const distance = ({
+        x,
+        y,
+        width: candidateWidth,
+        height: candidateHeight,
+      }) =>
+        Math.hypot(
+          x + candidateWidth / 2 - anchor.x,
+          y + candidateHeight / 2 - anchor.y,
+        );
       return distance(a) - distance(b);
     });
     const placement = pool[0];
@@ -1193,16 +1711,43 @@ try {
   }
   function applyFloatingInspectorGeometry(rect, persist = false) {
     const margin = 12;
-    const safeTop = Math.min(80, Math.max(margin, window.innerHeight - margin - 1));
+    const safeTop = Math.min(
+      80,
+      Math.max(margin, window.innerHeight - margin - 1),
+    );
     const bottomMargin = 42;
     const maxWidth = Math.min(860, Math.max(1, window.innerWidth - margin * 2));
-    const maxHeight = Math.min(900, Math.max(1, window.innerHeight - safeTop - bottomMargin));
+    const maxHeight = Math.min(
+      900,
+      Math.max(1, window.innerHeight - safeTop - bottomMargin),
+    );
     const minWidth = Math.min(280, maxWidth);
     const minHeight = Math.min(320, maxHeight);
-    const width = Math.max(minWidth, Math.min(maxWidth, Number(rect.width) || panelPreferences.inspectorFloatWidth));
-    const height = Math.max(minHeight, Math.min(maxHeight, Number(rect.height) || panelPreferences.inspectorFloatHeight));
-    const left = Math.max(margin, Math.min(window.innerWidth - width - margin, Number(rect.left) || margin));
-    const top = Math.max(safeTop, Math.min(Math.max(safeTop, window.innerHeight - height - bottomMargin), Number(rect.top) || safeTop));
+    const width = Math.max(
+      minWidth,
+      Math.min(
+        maxWidth,
+        Number(rect.width) || panelPreferences.inspectorFloatWidth,
+      ),
+    );
+    const height = Math.max(
+      minHeight,
+      Math.min(
+        maxHeight,
+        Number(rect.height) || panelPreferences.inspectorFloatHeight,
+      ),
+    );
+    const left = Math.max(
+      margin,
+      Math.min(window.innerWidth - width - margin, Number(rect.left) || margin),
+    );
+    const top = Math.max(
+      safeTop,
+      Math.min(
+        Math.max(safeTop, window.innerHeight - height - bottomMargin),
+        Number(rect.top) || safeTop,
+      ),
+    );
     panelPreferences.inspectorFloatLeft = Math.round(left);
     panelPreferences.inspectorFloatTop = Math.round(top);
     panelPreferences.inspectorFloatWidth = Math.round(width);
@@ -1211,8 +1756,14 @@ try {
     inspector.style.width = `${Math.round(width)}px`;
     inspector.style.height = `${Math.round(height)}px`;
     inspector.style.maxHeight = `${maxHeight}px`;
-    inspector.style.setProperty("--inspector-float-left", `${Math.round(left)}px`);
-    inspector.style.setProperty("--inspector-float-top", `${Math.round(top)}px`);
+    inspector.style.setProperty(
+      "--inspector-float-left",
+      `${Math.round(left)}px`,
+    );
+    inspector.style.setProperty(
+      "--inspector-float-top",
+      `${Math.round(top)}px`,
+    );
     if (persist) persistPanelPreferences();
   }
   function toggleNodeSelection(id, event = null) {
@@ -1224,7 +1775,8 @@ try {
     render();
     if (adding) openInspectorForNode(id, event);
     else if (selectedId) openInspectorForNode(selectedId, event);
-    else if (!panelPreferences.inspectorDocked) $("#inspector").classList.remove("open");
+    else if (!panelPreferences.inspectorDocked)
+      $("#inspector").classList.remove("open");
   }
   function selectNode(id, openInspector = true, event = null) {
     setSelection(id ? [id] : []);
@@ -1240,7 +1792,10 @@ try {
       button.className = "node-color-option";
       button.dataset.nodeColor = choice.value;
       button.setAttribute("aria-label", t(`node.color.${choice.key}`));
-      button.setAttribute("aria-pressed", String((node.accentColor || "") === choice.value));
+      button.setAttribute(
+        "aria-pressed",
+        String((node.accentColor || "") === choice.value),
+      );
       button.title = t(`node.color.${choice.key}`);
       const swatch = document.createElement("span");
       swatch.className = "node-color-swatch";
@@ -1258,7 +1813,10 @@ try {
       const key = `node.icon.${icon}`;
       const iconLabel = t(key) === key ? label : t(key);
       button.setAttribute("aria-label", iconLabel);
-      button.setAttribute("aria-pressed", String((node.icon || iconForType(node.type)) === icon));
+      button.setAttribute(
+        "aria-pressed",
+        String((node.icon || iconForType(node.type)) === icon),
+      );
       button.title = iconLabel;
       button.innerHTML = `<i class="fa-solid ${icon}" aria-hidden="true"></i><span>${escapeHtml(iconLabel)}</span>`;
       icons.appendChild(button);
@@ -1269,7 +1827,10 @@ try {
     const items = Array.isArray(node.items) ? node.items : [];
     const list = document.createElement("ul");
     list.className = "todo-preview-list";
-    const nodeHeight = Math.max(96, Number(node.height) || nodeDimensions("todo").height);
+    const nodeHeight = Math.max(
+      96,
+      Number(node.height) || nodeDimensions("todo").height,
+    );
     const visibleLimit = todoPreviewLimit(node);
     const parentLimit = Math.min(items.length, Math.max(1, visibleLimit - 1));
     container.dataset.todoPreviewLimit = String(visibleLimit);
@@ -1277,14 +1838,19 @@ try {
     items.slice(0, parentLimit).forEach((item) => {
       const children = Array.isArray(item.children) ? item.children : [];
       const doneChildren = children.filter((child) => child.completed).length;
-      const parentDone = children.length ? doneChildren === children.length : item.completed;
+      const parentDone = children.length
+        ? doneChildren === children.length
+        : item.completed;
       const row = document.createElement("li");
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.className = `todo-preview-toggle${parentDone ? " completed" : ""}${doneChildren && doneChildren < children.length ? " partial" : ""}`;
       toggle.dataset.nodeControl = "";
       toggle.dataset.todoToggle = item.id;
-      toggle.setAttribute("aria-label", parentDone ? t("todo.markOpen") : t("todo.markDone"));
+      toggle.setAttribute(
+        "aria-label",
+        parentDone ? t("todo.markOpen") : t("todo.markDone"),
+      );
       toggle.innerHTML = `<i class="fa-regular ${parentDone ? "fa-square-check" : "fa-square"}" aria-hidden="true"></i>`;
       const text = document.createElement("span");
       text.className = item.completed ? "completed" : "";
@@ -1296,8 +1862,15 @@ try {
         collapse.className = "todo-preview-collapse";
         collapse.dataset.nodeControl = "";
         collapse.dataset.todoCollapse = item.id;
-        collapse.setAttribute("aria-label", item.collapsed ? t("todo.expandChildren") : t("todo.collapseChildren"));
-        collapse.title = item.collapsed ? t("todo.expandChildren") : t("todo.collapseChildren");
+        collapse.setAttribute(
+          "aria-label",
+          item.collapsed
+            ? t("todo.expandChildren")
+            : t("todo.collapseChildren"),
+        );
+        collapse.title = item.collapsed
+          ? t("todo.expandChildren")
+          : t("todo.collapseChildren");
         collapse.innerHTML = `<i class="fa-solid ${item.collapsed ? "fa-chevron-down" : "fa-chevron-up"}" aria-hidden="true"></i>`;
         row.appendChild(collapse);
       }
@@ -1306,18 +1879,27 @@ try {
     let childBudget = Math.max(0, visibleLimit - parentLimit);
     items.slice(0, parentLimit).forEach((item) => {
       const children = Array.isArray(item.children) ? item.children : [];
-      if (children.length && !item.collapsed && childBudget > 0) children.slice(0, childBudget).forEach((child) => {
-        const childRow = document.createElement("li");
-        childRow.className = "todo-child-preview";
-        const childToggle = document.createElement("button");
-        childToggle.type = "button"; childToggle.className = `todo-preview-toggle${child.completed ? " completed" : ""}`;
-        childToggle.dataset.nodeControl = ""; childToggle.dataset.todoChildToggle = child.id;
-        childToggle.setAttribute("aria-label", child.completed ? t("todo.markOpen") : t("todo.markDone"));
-        childToggle.innerHTML = `<i class="fa-regular ${child.completed ? "fa-square-check" : "fa-square"}" aria-hidden="true"></i>`;
-        const childText = document.createElement("span"); childText.className = child.completed ? "completed" : ""; childText.textContent = child.text || t("todo.emptyItem");
-        childRow.append(childToggle, childText); list.appendChild(childRow);
-        childBudget -= 1;
-      });
+      if (children.length && !item.collapsed && childBudget > 0)
+        children.slice(0, childBudget).forEach((child) => {
+          const childRow = document.createElement("li");
+          childRow.className = "todo-child-preview";
+          const childToggle = document.createElement("button");
+          childToggle.type = "button";
+          childToggle.className = `todo-preview-toggle${child.completed ? " completed" : ""}`;
+          childToggle.dataset.nodeControl = "";
+          childToggle.dataset.todoChildToggle = child.id;
+          childToggle.setAttribute(
+            "aria-label",
+            child.completed ? t("todo.markOpen") : t("todo.markDone"),
+          );
+          childToggle.innerHTML = `<i class="fa-regular ${child.completed ? "fa-square-check" : "fa-square"}" aria-hidden="true"></i>`;
+          const childText = document.createElement("span");
+          childText.className = child.completed ? "completed" : "";
+          childText.textContent = child.text || t("todo.emptyItem");
+          childRow.append(childToggle, childText);
+          list.appendChild(childRow);
+          childBudget -= 1;
+        });
     });
     if (!items.length) {
       const empty = document.createElement("li");
@@ -1327,14 +1909,22 @@ try {
     } else if (items.length > parentLimit) {
       const more = document.createElement("li");
       more.className = "todo-preview-more";
-      more.textContent = t("todo.moreItems").replace("{count}", String(items.length - parentLimit));
+      more.textContent = t("todo.moreItems").replace(
+        "{count}",
+        String(items.length - parentLimit),
+      );
       list.appendChild(more);
     }
     container.appendChild(list);
   }
   function createSvgElement(name, attributes = {}, text = null) {
-    const element = document.createElementNS("http://www.w3.org/2000/svg", name);
-    Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, String(value)));
+    const element = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      name,
+    );
+    Object.entries(attributes).forEach(([key, value]) =>
+      element.setAttribute(key, String(value)),
+    );
     if (text !== null) element.textContent = text;
     return element;
   }
@@ -1346,86 +1936,235 @@ try {
       role: "img",
       "aria-label": t("chart.imageLabel"),
     });
-    svg.appendChild(createSvgElement("title", {}, node.title || t("chart.imageLabel")));
+    svg.appendChild(
+      createSvgElement("title", {}, node.title || t("chart.imageLabel")),
+    );
     const chart = node.chart || {};
-    const kind = ["pie", "bar", "line"].includes(chart.type) ? chart.type : "bar";
-    const points = Array.isArray(chart.data) ? chart.data.filter((point) => point && Number.isFinite(Number(point.value))).slice(0, 12) : [];
-    const colors = ["#8b7bff", "#45d7cf", "#53c78c", "#e6ad4d", "#54a7ff", "#f1799b", "#94a3b8", "#cb8cff", "#6ed3a4", "#f0a55b", "#62b0ea", "#e377a8"];
+    const kind = ["pie", "bar", "line"].includes(chart.type)
+      ? chart.type
+      : "bar";
+    const points = Array.isArray(chart.data)
+      ? chart.data
+          .filter((point) => point && Number.isFinite(Number(point.value)))
+          .slice(0, 12)
+      : [];
+    const colors = [
+      "#8b7bff",
+      "#45d7cf",
+      "#53c78c",
+      "#e6ad4d",
+      "#54a7ff",
+      "#f1799b",
+      "#94a3b8",
+      "#cb8cff",
+      "#6ed3a4",
+      "#f0a55b",
+      "#62b0ea",
+      "#e377a8",
+    ];
     const ink = "#aab4c9";
     const message = (key) => {
-      svg.appendChild(createSvgElement("text", { x: 150, y: 78, "text-anchor": "middle", fill: ink, "font-size": 10 }, t(key)));
+      svg.appendChild(
+        createSvgElement(
+          "text",
+          {
+            x: 150,
+            y: 78,
+            "text-anchor": "middle",
+            fill: ink,
+            "font-size": 10,
+          },
+          t(key),
+        ),
+      );
       return svg;
     };
     if (!points.length) return message("chart.empty");
-    if (kind === "pie" && points.some((point) => Number(point.value) < 0)) return message("chart.pieNonnegative");
-    if (kind === "pie" && !points.some((point) => Number(point.value) > 0)) return message("chart.piePositive");
+    if (kind === "pie" && points.some((point) => Number(point.value) < 0))
+      return message("chart.pieNonnegative");
+    if (kind === "pie" && !points.some((point) => Number(point.value) > 0))
+      return message("chart.piePositive");
     if (kind === "pie") {
       const total = points.reduce((sum, point) => sum + Number(point.value), 0);
-      const cx = 150, cy = 62, radius = 42;
+      const cx = 150,
+        cy = 62,
+        radius = 42;
       let angle = -Math.PI / 2;
       points.forEach((point, index) => {
         const portion = Number(point.value) / total;
         if (portion <= 0) return;
         const next = angle + portion * Math.PI * 2;
-        const x1 = cx + radius * Math.cos(angle), y1 = cy + radius * Math.sin(angle);
-        const x2 = cx + radius * Math.cos(next), y2 = cy + radius * Math.sin(next);
+        const x1 = cx + radius * Math.cos(angle),
+          y1 = cy + radius * Math.sin(angle);
+        const x2 = cx + radius * Math.cos(next),
+          y2 = cy + radius * Math.sin(next);
         const large = next - angle > Math.PI ? 1 : 0;
-        svg.appendChild(createSvgElement("path", {
-          d: `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z`,
-          fill: colors[index % colors.length],
-          stroke: "#151b29",
-          "stroke-width": 1,
-        }));
+        svg.appendChild(
+          createSvgElement("path", {
+            d: `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2} Z`,
+            fill: colors[index % colors.length],
+            stroke: "#151b29",
+            "stroke-width": 1,
+          }),
+        );
         angle = next;
       });
-      svg.appendChild(createSvgElement("circle", { cx, cy, r: 21, fill: "#151b29" }));
-      svg.appendChild(createSvgElement("text", { x: cx, y: cy + 4, "text-anchor": "middle", fill: "#edf2ff", "font-size": 12, "font-weight": 700 }, String(total)));
+      svg.appendChild(
+        createSvgElement("circle", { cx, cy, r: 21, fill: "#151b29" }),
+      );
+      svg.appendChild(
+        createSvgElement(
+          "text",
+          {
+            x: cx,
+            y: cy + 4,
+            "text-anchor": "middle",
+            fill: "#edf2ff",
+            "font-size": 12,
+            "font-weight": 700,
+          },
+          String(total),
+        ),
+      );
       points.slice(0, 6).forEach((point, index) => {
-        const col = index % 3, row = Math.floor(index / 3), x = 28 + col * 92, y = 124 + row * 14;
-        svg.appendChild(createSvgElement("rect", { x, y: y - 7, width: 7, height: 7, rx: 2, fill: colors[index % colors.length] }));
-        svg.appendChild(createSvgElement("text", { x: x + 11, y, fill: ink, "font-size": 8 }, String(point.label || "").slice(0, 13)));
+        const col = index % 3,
+          row = Math.floor(index / 3),
+          x = 28 + col * 92,
+          y = 124 + row * 14;
+        svg.appendChild(
+          createSvgElement("rect", {
+            x,
+            y: y - 7,
+            width: 7,
+            height: 7,
+            rx: 2,
+            fill: colors[index % colors.length],
+          }),
+        );
+        svg.appendChild(
+          createSvgElement(
+            "text",
+            { x: x + 11, y, fill: ink, "font-size": 8 },
+            String(point.label || "").slice(0, 13),
+          ),
+        );
       });
       return svg;
     }
     if (kind === "bar") {
       const values = points.map((point) => Number(point.value));
-      const minValue = Math.min(0, ...values), maxValue = Math.max(0, ...values), span = maxValue - minValue || 1;
-      const top = 12, rowHeight = Math.min(18, 126 / points.length), labelWidth = 82, plotWidth = 205;
+      const minValue = Math.min(0, ...values),
+        maxValue = Math.max(0, ...values),
+        span = maxValue - minValue || 1;
+      const top = 12,
+        rowHeight = Math.min(18, 126 / points.length),
+        labelWidth = 82,
+        plotWidth = 205;
       const zeroX = labelWidth + ((0 - minValue) / span) * plotWidth;
-      svg.appendChild(createSvgElement("line", { x1: zeroX, y1: 6, x2: zeroX, y2: 140, stroke: "#41495b", "stroke-width": 1 }));
+      svg.appendChild(
+        createSvgElement("line", {
+          x1: zeroX,
+          y1: 6,
+          x2: zeroX,
+          y2: 140,
+          stroke: "#41495b",
+          "stroke-width": 1,
+        }),
+      );
       points.forEach((point, index) => {
         const y = top + index * rowHeight;
-        const value = Number(point.value), valueX = labelWidth + ((value - minValue) / span) * plotWidth;
+        const value = Number(point.value),
+          valueX = labelWidth + ((value - minValue) / span) * plotWidth;
         const label = String(point.label || "");
-        svg.appendChild(createSvgElement("text", { x: 2, y: y + 8, fill: ink, "font-size": 9 }, label.slice(0, 13)));
-        svg.appendChild(createSvgElement("rect", { x: Math.min(zeroX, valueX), y, width: Math.max(1, Math.abs(valueX - zeroX)), height: 10, rx: 3, fill: colors[index % colors.length] }));
+        svg.appendChild(
+          createSvgElement(
+            "text",
+            { x: 2, y: y + 8, fill: ink, "font-size": 9 },
+            label.slice(0, 13),
+          ),
+        );
+        svg.appendChild(
+          createSvgElement("rect", {
+            x: Math.min(zeroX, valueX),
+            y,
+            width: Math.max(1, Math.abs(valueX - zeroX)),
+            height: 10,
+            rx: 3,
+            fill: colors[index % colors.length],
+          }),
+        );
         svg.appendChild(createSvgElement("title", {}, `${label}: ${value}`));
       });
       return svg;
     }
     const values = points.map((point) => Number(point.value));
-    let minValue = Math.min(...values), maxValue = Math.max(...values);
-    if (minValue === maxValue) { minValue -= 1; maxValue += 1; }
-    const left = 22, right = 292, top = 14, bottom = 118;
+    let minValue = Math.min(...values),
+      maxValue = Math.max(...values);
+    if (minValue === maxValue) {
+      minValue -= 1;
+      maxValue += 1;
+    }
+    const left = 22,
+      right = 292,
+      top = 14,
+      bottom = 118;
     for (let index = 0; index < 4; index++) {
-      const y = top + (bottom - top) * index / 3;
-      svg.appendChild(createSvgElement("line", { x1: left, y1: y, x2: right, y2: y, stroke: "#303849", "stroke-width": 1 }));
+      const y = top + ((bottom - top) * index) / 3;
+      svg.appendChild(
+        createSvgElement("line", {
+          x1: left,
+          y1: y,
+          x2: right,
+          y2: y,
+          stroke: "#303849",
+          "stroke-width": 1,
+        }),
+      );
     }
     const coords = points.map((point, index) => ({
-      x: points.length < 2 ? (left + right) / 2 : left + (right - left) * index / (points.length - 1),
-      y: bottom - (Number(point.value) - minValue) / (maxValue - minValue) * (bottom - top),
+      x:
+        points.length < 2
+          ? (left + right) / 2
+          : left + ((right - left) * index) / (points.length - 1),
+      y:
+        bottom -
+        ((Number(point.value) - minValue) / (maxValue - minValue)) *
+          (bottom - top),
     }));
-    svg.appendChild(createSvgElement("polyline", {
-      points: coords.map((point) => `${point.x},${point.y}`).join(" "),
-      fill: "none",
-      stroke: "#45d7cf",
-      "stroke-width": 2.5,
-      "stroke-linejoin": "round",
-      "stroke-linecap": "round",
-    }));
+    svg.appendChild(
+      createSvgElement("polyline", {
+        points: coords.map((point) => `${point.x},${point.y}`).join(" "),
+        fill: "none",
+        stroke: "#45d7cf",
+        "stroke-width": 2.5,
+        "stroke-linejoin": "round",
+        "stroke-linecap": "round",
+      }),
+    );
     coords.forEach((point, index) => {
-      svg.appendChild(createSvgElement("circle", { cx: point.x, cy: point.y, r: 3.5, fill: colors[index % colors.length], stroke: "#151b29", "stroke-width": 1.5 }));
-      svg.appendChild(createSvgElement("text", { x: point.x, y: 137, "text-anchor": "middle", fill: ink, "font-size": 8 }, String(points[index].label || "").slice(0, 8)));
+      svg.appendChild(
+        createSvgElement("circle", {
+          cx: point.x,
+          cy: point.y,
+          r: 3.5,
+          fill: colors[index % colors.length],
+          stroke: "#151b29",
+          "stroke-width": 1.5,
+        }),
+      );
+      svg.appendChild(
+        createSvgElement(
+          "text",
+          {
+            x: point.x,
+            y: 137,
+            "text-anchor": "middle",
+            fill: ink,
+            "font-size": 8,
+          },
+          String(points[index].label || "").slice(0, 8),
+        ),
+      );
     });
     return svg;
   }
@@ -1433,7 +2172,10 @@ try {
     container.classList.remove("markdown-body");
     const subtasks = Array.isArray(node.subtasks) ? node.subtasks : [];
     if (!subtasks.length) {
-      renderMarkdown(container, node.description || node.content || t("node.emptyContent"));
+      renderMarkdown(
+        container,
+        node.description || node.content || t("node.emptyContent"),
+      );
       return;
     }
     container.replaceChildren();
@@ -1443,10 +2185,15 @@ try {
     const done = subtasks.filter((item) => item.completed).length;
     const progress = document.createElement("div");
     progress.className = "task-subtask-progress";
-    progress.textContent = t("subtask.progress").replace("{done}", String(done)).replace("{total}", String(subtasks.length));
+    progress.textContent = t("subtask.progress")
+      .replace("{done}", String(done))
+      .replace("{total}", String(subtasks.length));
     const list = document.createElement("ul");
     list.className = "task-subtask-preview";
-    const height = Math.max(96, Number(node.height) || nodeDimensions("task").height);
+    const height = Math.max(
+      96,
+      Number(node.height) || nodeDimensions("task").height,
+    );
     const limit = Math.max(1, Math.min(4, Math.floor((height - 132) / 20) + 1));
     subtasks.slice(0, limit).forEach((item, index) => {
       const row = document.createElement("li");
@@ -1455,10 +2202,14 @@ try {
       toggle.className = "task-subtask-toggle";
       toggle.dataset.nodeControl = "";
       toggle.dataset.subtaskToggle = item.id;
-      toggle.setAttribute("aria-label", item.completed ? t("subtask.markOpen") : t("subtask.markDone"));
+      toggle.setAttribute(
+        "aria-label",
+        item.completed ? t("subtask.markOpen") : t("subtask.markDone"),
+      );
       toggle.innerHTML = `<i class="fa-regular ${item.completed ? "fa-square-check" : "fa-square"}" aria-hidden="true"></i>`;
       const text = document.createElement("span");
-      text.textContent = item.text || t("subtask.label").replace("{number}", String(index + 1));
+      text.textContent =
+        item.text || t("subtask.label").replace("{number}", String(index + 1));
       if (item.completed) text.className = "completed";
       row.append(toggle, text);
       list.appendChild(row);
@@ -1466,38 +2217,72 @@ try {
     container.append(description, progress, list);
   }
   function todoPreviewLimit(node) {
-    const height = Math.max(96, Number(node.height) || nodeDimensions("todo").height);
+    const height = Math.max(
+      96,
+      Number(node.height) || nodeDimensions("todo").height,
+    );
     return Math.max(5, Math.floor((height - 55) / 22));
   }
   function mediaEmbedUrl(raw) {
     try {
-      const url = new URL(raw); const host = url.hostname.toLowerCase();
-      if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"].includes(host)) {
-        const id = url.searchParams.get("v") || url.pathname.match(/^\/(?:embed|shorts)\/([^/?]+)/)?.[1];
-        return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+      const url = new URL(raw);
+      const host = url.hostname.toLowerCase();
+      if (
+        [
+          "youtube.com",
+          "www.youtube.com",
+          "m.youtube.com",
+          "music.youtube.com",
+        ].includes(host)
+      ) {
+        const id =
+          url.searchParams.get("v") ||
+          url.pathname.match(/^\/(?:embed|shorts)\/([^/?]+)/)?.[1];
+        return id && /^[A-Za-z0-9_-]{6,20}$/.test(id)
+          ? `https://www.youtube-nocookie.com/embed/${id}`
+          : null;
       }
-      if (host === "youtu.be") { const id = url.pathname.split("/").filter(Boolean)[0]; return id ? `https://www.youtube-nocookie.com/embed/${id}` : null; }
+      if (host === "youtu.be") {
+        const id = url.pathname.split("/").filter(Boolean)[0];
+        return id ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+      }
       if (["drive.google.com", "docs.google.com"].includes(host)) {
         const id = url.pathname.match(/\/d\/([A-Za-z0-9_-]+)/)?.[1];
         return id ? `https://drive.google.com/file/d/${id}/preview` : null;
       }
       if (host === "github.com") {
-        const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/);
-        if (match) return `https://raw.githubusercontent.com/${match[1]}/${match[2]}/${match[3]}/${match[4].split("/").map(encodeURIComponent).join("/")}`;
+        const match = url.pathname.match(
+          /^\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/,
+        );
+        if (match)
+          return `https://raw.githubusercontent.com/${match[1]}/${match[2]}/${match[3]}/${match[4].split("/").map(encodeURIComponent).join("/")}`;
       }
-    } catch { return null; }
+    } catch {
+      return null;
+    }
     return null;
   }
   function renderMediaPreview(node, content) {
     const url = safeReferenceUrl(node.mediaUrl);
-    const kind = ["image", "video", "audio", "link", "embed"].includes(node.mediaKind) ? node.mediaKind : "image";
+    const kind = ["image", "video", "audio", "link", "embed"].includes(
+      node.mediaKind,
+    )
+      ? node.mediaKind
+      : "image";
     const previewKey = `${kind}\u0000${url || ""}`;
     const existing = content.querySelector(":scope > .media-preview");
     const cached = mediaPreviewCache.get(node.id);
-    const stablePreview = existing?.dataset.previewKey === previewKey ? existing : cached?.key === previewKey ? cached.element : null;
+    const stablePreview =
+      existing?.dataset.previewKey === previewKey
+        ? existing
+        : cached?.key === previewKey
+          ? cached.element
+          : null;
     if (stablePreview) {
       const link = stablePreview.querySelector(":scope > a:last-child");
-      if (link) link.textContent = kind === "link" ? (node.title || url) : t("media.openSource");
+      if (link)
+        link.textContent =
+          kind === "link" ? node.title || url : t("media.openSource");
       const media = stablePreview.querySelector("img, video, audio, iframe");
       if (media && node.title && kind === "image") media.alt = node.title;
       if (media && node.title && kind !== "image") media.title = node.title;
@@ -1522,19 +2307,61 @@ try {
       image.src = url;
       image.alt = node.title || t("node.type.media");
       image.loading = "lazy";
-      image.addEventListener("error", () => { const note = document.createElement("span"); note.className = "media-empty"; note.textContent = t("media.unavailable"); image.replaceWith(note); });
+      image.addEventListener("error", () => {
+        const note = document.createElement("span");
+        note.className = "media-empty";
+        note.textContent = t("media.unavailable");
+        image.replaceWith(note);
+      });
       preview.appendChild(image);
     } else if (kind === "embed") {
       const target = mediaEmbedUrl(url);
-      if (target && !new URL(target).hostname.endsWith("raw.githubusercontent.com")) {
-        const frame = document.createElement("iframe"); frame.src = target; frame.title = node.title || t("node.type.media"); frame.loading = "lazy"; frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"; frame.allowFullscreen = true; frame.referrerPolicy = "strict-origin-when-cross-origin"; frame.sandbox = "allow-scripts allow-same-origin allow-presentation allow-popups"; preview.appendChild(frame);
+      if (
+        target &&
+        !new URL(target).hostname.endsWith("raw.githubusercontent.com")
+      ) {
+        const frame = document.createElement("iframe");
+        frame.src = target;
+        frame.title = node.title || t("node.type.media");
+        frame.loading = "lazy";
+        frame.allow =
+          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        frame.allowFullscreen = true;
+        frame.referrerPolicy = "strict-origin-when-cross-origin";
+        frame.sandbox =
+          "allow-scripts allow-same-origin allow-presentation allow-popups";
+        preview.appendChild(frame);
       } else {
-        const source=target || url; const pathname=new URL(source).pathname;
-        const video=/\.(mp4|webm|ogv|mov)$/i.test(pathname), audio=/\.(mp3|wav|ogg|m4a|flac)$/i.test(pathname), image=/\.(png|jpe?g|gif|webp|avif|svg)$/i.test(pathname);
-        if (video || audio) { const media=document.createElement(video?"video":"audio"); media.src=source; media.controls=true; media.preload="metadata"; preview.appendChild(media); }
-        else if (image) { const img=document.createElement("img"); img.src=source; img.alt=node.title||t("node.type.media"); img.loading="lazy"; preview.appendChild(img); }
-        else if (target) { const a=document.createElement("a");a.href=target;a.target="_blank";a.rel="noopener noreferrer";a.textContent=t("media.openSource");preview.appendChild(a); }
-        else { const note = document.createElement("span"); note.className = "media-empty"; note.textContent = t("media.embedUnsupported"); preview.appendChild(note); }
+        const source = target || url;
+        const pathname = new URL(source).pathname;
+        const video = /\.(mp4|webm|ogv|mov)$/i.test(pathname),
+          audio = /\.(mp3|wav|ogg|m4a|flac)$/i.test(pathname),
+          image = /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(pathname);
+        if (video || audio) {
+          const media = document.createElement(video ? "video" : "audio");
+          media.src = source;
+          media.controls = true;
+          media.preload = "metadata";
+          preview.appendChild(media);
+        } else if (image) {
+          const img = document.createElement("img");
+          img.src = source;
+          img.alt = node.title || t("node.type.media");
+          img.loading = "lazy";
+          preview.appendChild(img);
+        } else if (target) {
+          const a = document.createElement("a");
+          a.href = target;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = t("media.openSource");
+          preview.appendChild(a);
+        } else {
+          const note = document.createElement("span");
+          note.className = "media-empty";
+          note.textContent = t("media.embedUnsupported");
+          preview.appendChild(note);
+        }
       }
     } else if (kind === "video" || kind === "audio") {
       const media = document.createElement(kind);
@@ -1549,7 +2376,8 @@ try {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.dataset.nodeControl = "";
-    link.textContent = kind === "link" ? (node.title || url) : t("media.openSource");
+    link.textContent =
+      kind === "link" ? node.title || url : t("media.openSource");
     preview.appendChild(link);
     content.appendChild(preview);
   }
@@ -1582,21 +2410,31 @@ try {
         content.appendChild(description);
       } else if (!url) content.textContent = t("node.reference.empty");
     } else if (node.type === "script") {
-      const language = SCRIPT_LANGUAGES.find(([id]) => id === node.language)?.[1] || "JavaScript";
+      const language =
+        SCRIPT_LANGUAGES.find(([id]) => id === node.language)?.[1] ||
+        "JavaScript";
       content.innerHTML = `<span class="script-language"></span><pre class="script-preview-code"><code></code></pre>`;
       $(".script-language", content).textContent = language;
-      $("code", content).innerHTML = highlightScript(node.content || "", node.language || "javascript");
+      $("code", content).innerHTML = highlightScript(
+        node.content || "",
+        node.language || "javascript",
+      );
     } else if (node.type === "shortcut") {
       content.replaceChildren();
       const targets = (node.shortcutTargets || []).map(getNode).filter(Boolean);
-      if (!targets.length) { content.textContent = t("shortcut.empty"); return; }
-      const list = document.createElement("div"); list.className = "shortcut-target-list";
+      if (!targets.length) {
+        content.textContent = t("shortcut.empty");
+        return;
+      }
+      const list = document.createElement("div");
+      list.className = "shortcut-target-list";
       targets.forEach((target) => {
         const link = document.createElement("a");
         link.className = "shortcut-node-link";
         link.href = `#${encodeURIComponent(nodeReferenceId(target))}`;
         link.dataset.shortcutTarget = target.id;
-        link.innerHTML = '<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span></span>';
+        link.innerHTML =
+          '<i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i><span></span>';
         $("span", link).textContent = target.title || t("node.untitled");
         list.appendChild(link);
       });
@@ -1605,75 +2443,179 @@ try {
       renderTodoPreview(node, content);
     } else if (node.type === "contacts") {
       content.replaceChildren();
-      const services = { Discord:"fa-discord", Trello:"fa-trello", YouTube:"fa-youtube", Roblox:"fa-gamepad", Gmail:"fa-envelope", GitHub:"fa-github", Twitch:"fa-twitch", Instagram:"fa-instagram", Reddit:"fa-reddit-alien" };
-      const list = document.createElement("div"); list.className = "contact-card-list";
-      (node.contactEntries || []).forEach((entry) => { const href = safeReferenceUrl(entry.url); if (!href) return; const a = document.createElement("a"); a.className="contact-card"; a.href=href; a.target="_blank"; a.rel="noopener noreferrer"; a.dataset.nodeControl=""; const icon=document.createElement("i"); icon.className=`fa-brands ${services[entry.service] || "fa-solid fa-link"}`; icon.setAttribute("aria-hidden","true"); const label=document.createElement("span"); label.textContent=entry.label || entry.service; a.append(icon,label); list.appendChild(a); });
-      if (!list.children.length) { const empty=document.createElement("span"); empty.className="media-empty"; empty.textContent=t("contacts.empty"); content.appendChild(empty); } else content.appendChild(list);
+      const services = {
+        Discord: "fa-discord",
+        Trello: "fa-trello",
+        YouTube: "fa-youtube",
+        Roblox: "fa-gamepad",
+        Gmail: "fa-envelope",
+        GitHub: "fa-github",
+        Twitch: "fa-twitch",
+        Instagram: "fa-instagram",
+        Reddit: "fa-reddit-alien",
+      };
+      const list = document.createElement("div");
+      list.className = "contact-card-list";
+      (node.contactEntries || []).forEach((entry) => {
+        const href = safeReferenceUrl(entry.url);
+        if (!href) return;
+        const a = document.createElement("a");
+        a.className = "contact-card";
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.dataset.nodeControl = "";
+        const icon = document.createElement("i");
+        icon.className = `fa-brands ${services[entry.service] || "fa-solid fa-link"}`;
+        icon.setAttribute("aria-hidden", "true");
+        const label = document.createElement("span");
+        label.textContent = entry.label || entry.service;
+        a.append(icon, label);
+        list.appendChild(a);
+      });
+      if (!list.children.length) {
+        const empty = document.createElement("span");
+        empty.className = "media-empty";
+        empty.textContent = t("contacts.empty");
+        content.appendChild(empty);
+      } else content.appendChild(list);
     } else if (node.type === "datetime") {
-      const storedDate = node.datetimeMode === "custom" && node.datetimeValue ? new Date(node.datetimeValue) : null;
-      const date = storedDate && Number.isFinite(storedDate.getTime()) ? storedDate : new Date();
-      const dateFormat = node.dateFormat || "locale"; const timeFormat = node.timeFormat === "12" ? "12" : "24";
-      const locales = { mdy:"en-US", dmy:"en-GB", ymd:"sv-SE", locale:navigator.language || "en", iso:"en-CA" };
-      const showDate = node.showDate !== false; const showTime = node.showTime !== false;
-      const dateText = !showDate ? "" : dateFormat === "iso"
-        ? `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`
-        : new Intl.DateTimeFormat(locales[dateFormat] || "en", { year:"numeric", month:"2-digit", day:"2-digit" }).format(date);
-      const timeText = !showTime ? "" : new Intl.DateTimeFormat(undefined, { hour:"2-digit", minute:"2-digit", ...(timeFormat === "24" ? {hourCycle:"h23"} : {hour12:true}) }).format(date);
-      content.innerHTML = '<div class="datetime-preview"><i class="fa-regular fa-calendar" aria-hidden="true"></i><strong></strong><span></span></div>';
-      const preview = $(".datetime-preview", content); const icon = $("i", preview); const dateElement = $("strong",preview); const timeElement = $("span",preview);
+      const storedDate =
+        node.datetimeMode === "custom" && node.datetimeValue
+          ? new Date(node.datetimeValue)
+          : null;
+      const date =
+        storedDate && Number.isFinite(storedDate.getTime())
+          ? storedDate
+          : new Date();
+      const dateFormat = node.dateFormat || "locale";
+      const timeFormat = node.timeFormat === "12" ? "12" : "24";
+      const locales = {
+        mdy: "en-US",
+        dmy: "en-GB",
+        ymd: "sv-SE",
+        locale: navigator.language || "en",
+        iso: "en-CA",
+      };
+      const showDate = node.showDate !== false;
+      const showTime = node.showTime !== false;
+      const dateText = !showDate
+        ? ""
+        : dateFormat === "iso"
+          ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+          : new Intl.DateTimeFormat(locales[dateFormat] || "en", {
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+            }).format(date);
+      const timeText = !showTime
+        ? ""
+        : new Intl.DateTimeFormat(undefined, {
+            hour: "2-digit",
+            minute: "2-digit",
+            ...(timeFormat === "24" ? { hourCycle: "h23" } : { hour12: true }),
+          }).format(date);
+      content.innerHTML =
+        '<div class="datetime-preview"><i class="fa-regular fa-calendar" aria-hidden="true"></i><strong></strong><span></span></div>';
+      const preview = $(".datetime-preview", content);
+      const icon = $("i", preview);
+      const dateElement = $("strong", preview);
+      const timeElement = $("span", preview);
       icon.className = `fa-regular fa-${showDate ? "calendar" : "clock"}`;
-      dateElement.textContent = dateText; dateElement.hidden = !showDate;
-      timeElement.textContent = timeText; timeElement.hidden = !showTime;
+      dateElement.textContent = dateText;
+      dateElement.hidden = !showDate;
+      timeElement.textContent = timeText;
+      timeElement.hidden = !showTime;
       preview.classList.toggle("datetime-time-only", !showDate && showTime);
     } else {
-      renderMarkdown(content, node.type === "group"
-        ? (node.description || t("node.group.dropHint"))
-        : node.description || node.content || t("node.emptyContent"));
-      if (node.type === "group") content.dataset.groupStats = String(doc.nodes.filter((item) => item.parentGroupId === node.id).length);
+      renderMarkdown(
+        content,
+        node.type === "group"
+          ? node.description || t("node.group.dropHint")
+          : node.description || node.content || t("node.emptyContent"),
+      );
+      if (node.type === "group")
+        content.dataset.groupStats = String(
+          doc.nodes.filter((item) => item.parentGroupId === node.id).length,
+        );
     }
   }
   function toLocalDateTimeValue(date = new Date()) {
     const pad = (value) => String(value).padStart(2, "0");
-    return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
   function renderShortcutTargetsEditor(node) {
     const list = $("#shortcut-target-list");
     if (!list) return;
     list.replaceChildren();
-    (node.shortcutTargets || []).map(getNode).filter(Boolean).forEach((target) => {
-      const row = document.createElement("div"); row.className = "shortcut-target-row";
-      const label = document.createElement("span"); label.textContent = target.title || t("node.untitled");
-      const remove = document.createElement("button"); remove.type = "button"; remove.className = "todo-item-action icon-button shortcut-target-remove";
-      remove.dataset.removeShortcutTarget = target.id; remove.setAttribute("aria-label", t("shortcut.removeTarget")); remove.title = t("shortcut.removeTarget");
-      remove.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
-      row.append(label, remove); list.appendChild(row);
-    });
+    (node.shortcutTargets || [])
+      .map(getNode)
+      .filter(Boolean)
+      .forEach((target) => {
+        const row = document.createElement("div");
+        row.className = "shortcut-target-row";
+        const label = document.createElement("span");
+        label.textContent = target.title || t("node.untitled");
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className =
+          "todo-item-action icon-button shortcut-target-remove";
+        remove.dataset.removeShortcutTarget = target.id;
+        remove.setAttribute("aria-label", t("shortcut.removeTarget"));
+        remove.title = t("shortcut.removeTarget");
+        remove.innerHTML =
+          '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
+        row.append(label, remove);
+        list.appendChild(row);
+      });
   }
   function populateShortcutTargetOptions(node) {
     const select = $("#shortcut-targets");
     if (!select) return;
     select.replaceChildren();
     const placeholder = document.createElement("option");
-    placeholder.value = ""; placeholder.textContent = t("shortcut.selectTarget"); placeholder.selected = true;
+    placeholder.value = "";
+    placeholder.textContent = t("shortcut.selectTarget");
+    placeholder.selected = true;
     select.appendChild(placeholder);
     const used = new Set(node.shortcutTargets || []);
     let available = 0;
-    doc.nodes.filter((candidate) => candidate.id !== node.id && !used.has(candidate.id)).forEach((candidate) => {
-      const option = document.createElement("option");
-      option.value = candidate.id; option.textContent = candidate.title || t("node.untitled");
-      select.appendChild(option); available += 1;
-    });
+    doc.nodes
+      .filter(
+        (candidate) => candidate.id !== node.id && !used.has(candidate.id),
+      )
+      .forEach((candidate) => {
+        const option = document.createElement("option");
+        option.value = candidate.id;
+        option.textContent = candidate.title || t("node.untitled");
+        select.appendChild(option);
+        available += 1;
+      });
     select.disabled = available === 0;
     $("#shortcut-target-add").disabled = true;
   }
   function nodeReferenceId(node) {
     if (!node) return "";
     if (node.shortcutId) return String(node.shortcutId);
-    const slug = String(node.title || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const slug = String(node.title || "")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
     if (!slug) return String(node.id || "");
-    const collision = doc.nodes.some((candidate) => candidate.id !== node.id && (candidate.shortcutId
-      ? candidate.shortcutId === slug
-      : String(candidate.title || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") === slug));
+    const collision = doc.nodes.some(
+      (candidate) =>
+        candidate.id !== node.id &&
+        (candidate.shortcutId
+          ? candidate.shortcutId === slug
+          : String(candidate.title || "")
+              .normalize("NFKD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "") === slug),
+    );
     return collision ? String(node.id) : slug;
   }
   function updateNodeCanvasPreview(node) {
@@ -1689,30 +2631,51 @@ try {
     const items = Array.isArray(node.items) ? node.items : [];
     items.forEach((item, index) => {
       const row = document.createElement("div");
-      const doneChildren = (item.children || []).filter((child) => child.completed).length;
+      const doneChildren = (item.children || []).filter(
+        (child) => child.completed,
+      ).length;
       row.className = `todo-editor-row${item.completed ? " completed" : ""}${doneChildren > 0 && doneChildren < (item.children || []).length ? " is-partial" : ""}${item.collapsed ? " todo-item-children-collapsed" : ""}`;
       const done = document.createElement("input");
       done.type = "checkbox";
       done.checked = Boolean(item.completed);
-      done.indeterminate = doneChildren > 0 && doneChildren < (item.children || []).length;
+      done.indeterminate =
+        doneChildren > 0 && doneChildren < (item.children || []).length;
       done.classList.toggle("todo-item-state-partial", done.indeterminate);
       done.dataset.todoComplete = item.id;
-      done.setAttribute("aria-label", item.completed ? t("todo.markOpen") : t("todo.markDone"));
+      done.setAttribute(
+        "aria-label",
+        item.completed ? t("todo.markOpen") : t("todo.markDone"),
+      );
       const text = document.createElement("input");
       text.type = "text";
       text.maxLength = 240;
       text.value = item.text || "";
       text.placeholder = t("todo.itemPlaceholder");
       text.dataset.todoText = item.id;
-      text.setAttribute("aria-label", t("todo.itemLabel").replace("{number}", String(index + 1)));
+      text.setAttribute(
+        "aria-label",
+        t("todo.itemLabel").replace("{number}", String(index + 1)),
+      );
       const actions = document.createElement("div");
       actions.className = "todo-item-actions";
-      [["up", "fa-arrow-up", t("todo.moveUp"), index === 0],
-        ["down", "fa-arrow-down", t("todo.moveDown"), index === items.length - 1],
+      [
+        ["up", "fa-arrow-up", t("todo.moveUp"), index === 0],
+        [
+          "down",
+          "fa-arrow-down",
+          t("todo.moveDown"),
+          index === items.length - 1,
+        ],
         ["indent", "fa-arrow-right", t("todo.indent"), index === 0],
         ["child", "fa-plus", t("todo.addChild"), false],
-        ["collapse", item.collapsed ? "fa-chevron-down" : "fa-chevron-up", t("todo.collapseChildren"), !(item.children || []).length],
-        ["delete", "fa-trash", t("todo.deleteItem"), false]].forEach(([action, icon, label, disabled]) => {
+        [
+          "collapse",
+          item.collapsed ? "fa-chevron-down" : "fa-chevron-up",
+          t("todo.collapseChildren"),
+          !(item.children || []).length,
+        ],
+        ["delete", "fa-trash", t("todo.deleteItem"), false],
+      ].forEach(([action, icon, label, disabled]) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = `icon-button todo-item-action todo-${action}`;
@@ -1726,19 +2689,57 @@ try {
       });
       row.append(done, text, actions);
       editor.appendChild(row);
-      (item.collapsed ? [] : item.children || []).forEach((child, childIndex) => {
-        const childRow = document.createElement("div");
-        childRow.className = `todo-editor-row todo-child-editor-row${child.completed ? " completed" : ""}`;
-        const childDone = document.createElement("input"); childDone.type = "checkbox"; childDone.checked = Boolean(child.completed); childDone.dataset.todoChildComplete = child.id;
-        childDone.setAttribute("aria-label", child.completed ? t("todo.markOpen") : t("todo.markDone"));
-        const childText = document.createElement("input"); childText.type = "text"; childText.maxLength = 240; childText.value = child.text || ""; childText.placeholder = t("todo.itemPlaceholder"); childText.dataset.todoChildText = child.id;
-        childText.setAttribute("aria-label", t("todo.childLabel").replace("{number}", String(childIndex + 1)));
-        const childActions = document.createElement("div"); childActions.className = "todo-item-actions";
-        [["up", "fa-arrow-up", t("todo.moveUp"), childIndex === 0], ["down", "fa-arrow-down", t("todo.moveDown"), childIndex === item.children.length - 1], ["outdent", "fa-arrow-left", t("todo.outdent"), false], ["delete", "fa-trash", t("todo.deleteItem"), false]].forEach(([action, icon, label, disabled]) => {
-          const button = document.createElement("button"); button.type = "button"; button.className = "icon-button todo-item-action"; button.dataset.todoChildAction = action; button.dataset.parentId = item.id; button.dataset.itemId = child.id; button.disabled = disabled; button.title = label; button.setAttribute("aria-label", label); button.innerHTML = `<i class="fa-solid ${icon}" aria-hidden="true"></i>`; childActions.appendChild(button);
-        });
-        childRow.append(childDone, childText, childActions); editor.appendChild(childRow);
-      });
+      (item.collapsed ? [] : item.children || []).forEach(
+        (child, childIndex) => {
+          const childRow = document.createElement("div");
+          childRow.className = `todo-editor-row todo-child-editor-row${child.completed ? " completed" : ""}`;
+          const childDone = document.createElement("input");
+          childDone.type = "checkbox";
+          childDone.checked = Boolean(child.completed);
+          childDone.dataset.todoChildComplete = child.id;
+          childDone.setAttribute(
+            "aria-label",
+            child.completed ? t("todo.markOpen") : t("todo.markDone"),
+          );
+          const childText = document.createElement("input");
+          childText.type = "text";
+          childText.maxLength = 240;
+          childText.value = child.text || "";
+          childText.placeholder = t("todo.itemPlaceholder");
+          childText.dataset.todoChildText = child.id;
+          childText.setAttribute(
+            "aria-label",
+            t("todo.childLabel").replace("{number}", String(childIndex + 1)),
+          );
+          const childActions = document.createElement("div");
+          childActions.className = "todo-item-actions";
+          [
+            ["up", "fa-arrow-up", t("todo.moveUp"), childIndex === 0],
+            [
+              "down",
+              "fa-arrow-down",
+              t("todo.moveDown"),
+              childIndex === item.children.length - 1,
+            ],
+            ["outdent", "fa-arrow-left", t("todo.outdent"), false],
+            ["delete", "fa-trash", t("todo.deleteItem"), false],
+          ].forEach(([action, icon, label, disabled]) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "icon-button todo-item-action";
+            button.dataset.todoChildAction = action;
+            button.dataset.parentId = item.id;
+            button.dataset.itemId = child.id;
+            button.disabled = disabled;
+            button.title = label;
+            button.setAttribute("aria-label", label);
+            button.innerHTML = `<i class="fa-solid ${icon}" aria-hidden="true"></i>`;
+            childActions.appendChild(button);
+          });
+          childRow.append(childDone, childText, childActions);
+          editor.appendChild(childRow);
+        },
+      );
     });
     $("#todo-add-item span").textContent = t("todo.addItem");
   }
@@ -1754,19 +2755,32 @@ try {
       done.type = "checkbox";
       done.checked = Boolean(item.completed);
       done.dataset.subtaskComplete = item.id;
-      done.setAttribute("aria-label", item.completed ? t("subtask.markOpen") : t("subtask.markDone"));
+      done.setAttribute(
+        "aria-label",
+        item.completed ? t("subtask.markOpen") : t("subtask.markDone"),
+      );
       const text = document.createElement("input");
       text.type = "text";
       text.maxLength = 240;
       text.value = item.text || "";
       text.placeholder = t("subtask.placeholder");
       text.dataset.subtaskText = item.id;
-      text.setAttribute("aria-label", t("subtask.label").replace("{number}", String(index + 1)));
+      text.setAttribute(
+        "aria-label",
+        t("subtask.label").replace("{number}", String(index + 1)),
+      );
       const actions = document.createElement("div");
       actions.className = "todo-item-actions";
-      [["up", "fa-arrow-up", t("todo.moveUp"), index === 0],
-        ["down", "fa-arrow-down", t("todo.moveDown"), index === subtasks.length - 1],
-        ["delete", "fa-trash", t("todo.deleteItem"), false]].forEach(([action, icon, label, disabled]) => {
+      [
+        ["up", "fa-arrow-up", t("todo.moveUp"), index === 0],
+        [
+          "down",
+          "fa-arrow-down",
+          t("todo.moveDown"),
+          index === subtasks.length - 1,
+        ],
+        ["delete", "fa-trash", t("todo.deleteItem"), false],
+      ].forEach(([action, icon, label, disabled]) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = `icon-button todo-item-action todo-${action}`;
@@ -1786,19 +2800,28 @@ try {
     if (storageReadOnly) return;
     const node = getNode(nodeId);
     const parent = node?.items?.find((entry) => entry.id === itemId);
-    const child = node?.items?.flatMap((entry) => entry.children || []).find((entry) => entry.id === itemId);
+    const child = node?.items
+      ?.flatMap((entry) => entry.children || [])
+      .find((entry) => entry.id === itemId);
     const item = parent || child;
     if (!node || node.type !== "todo" || !item) return;
     pushUndo();
     if (parent && parent.children?.length) {
-      const next = !(parent.children.every((entry) => entry.completed) && parent.completed);
+      const next = !(
+        parent.children.every((entry) => entry.completed) && parent.completed
+      );
       parent.completed = next;
-      parent.children.forEach((entry) => { entry.completed = next; });
+      parent.children.forEach((entry) => {
+        entry.completed = next;
+      });
     } else {
       item.completed = !item.completed;
       if (child) {
-        const owner = node.items.find((entry) => entry.children?.includes(child));
-        if (owner) owner.completed = owner.children.every((entry) => entry.completed);
+        const owner = node.items.find((entry) =>
+          entry.children?.includes(child),
+        );
+        if (owner)
+          owner.completed = owner.children.every((entry) => entry.completed);
       }
     }
     node.updatedAt = now();
@@ -1823,14 +2846,21 @@ try {
     if (!button) return;
     const node = getNode(selectedId);
     if (node?.type !== "task") return;
-    const index = node.subtasks.findIndex((item) => item.id === button.dataset.itemId);
+    const index = node.subtasks.findIndex(
+      (item) => item.id === button.dataset.itemId,
+    );
     if (index < 0) return;
     const action = button.dataset.subtaskAction;
     const target = action === "up" ? index - 1 : index + 1;
-    if (action !== "delete" && (target < 0 || target >= node.subtasks.length)) return;
+    if (action !== "delete" && (target < 0 || target >= node.subtasks.length))
+      return;
     pushUndo();
     if (action === "delete") node.subtasks.splice(index, 1);
-    else [node.subtasks[index], node.subtasks[target]] = [node.subtasks[target], node.subtasks[index]];
+    else
+      [node.subtasks[index], node.subtasks[target]] = [
+        node.subtasks[target],
+        node.subtasks[index],
+      ];
     node.updatedAt = now();
     saveSoon();
     renderTaskSubtasksEditor(node);
@@ -1842,22 +2872,33 @@ try {
     if (!button) return;
     const node = getNode(selectedId);
     if (node?.type !== "todo") return;
-    const index = node.items.findIndex((item) => item.id === button.dataset.itemId);
+    const index = node.items.findIndex(
+      (item) => item.id === button.dataset.itemId,
+    );
     if (index < 0) return;
     const action = button.dataset.todoAction;
     const target = action === "up" ? index - 1 : index + 1;
     if (action !== "indent" || index > 0) pushUndo();
     if (action === "indent" && index > 0) {
-      const parent = node.items[index - 1]; parent.children ||= [];
+      const parent = node.items[index - 1];
+      parent.children ||= [];
       parent.children.push(node.items.splice(index, 1)[0]);
     } else if (action === "child") {
       node.items[index].children ||= [];
-      node.items[index].children.push({ id: uid("item"), text: "", completed: false });
-    } else if (action === "collapse") node.items[index].collapsed = !node.items[index].collapsed;
+      node.items[index].children.push({
+        id: uid("item"),
+        text: "",
+        completed: false,
+      });
+    } else if (action === "collapse")
+      node.items[index].collapsed = !node.items[index].collapsed;
     else if (action === "delete") node.items.splice(index, 1);
     else {
       if (target < 0 || target >= node.items.length) return;
-      [node.items[index], node.items[target]] = [node.items[target], node.items[index]];
+      [node.items[index], node.items[target]] = [
+        node.items[target],
+        node.items[index],
+      ];
     }
     node.updatedAt = now();
     saveSoon();
@@ -1868,9 +2909,12 @@ try {
     if (storageReadOnly) return;
     const button = event.target.closest("[data-todo-child-action]");
     if (!button) return;
-    const node = getNode(selectedId), parent = node?.items?.find((item) => item.id === button.dataset.parentId);
+    const node = getNode(selectedId),
+      parent = node?.items?.find((item) => item.id === button.dataset.parentId);
     if (node?.type !== "todo" || !parent) return;
-    const index = parent.children.findIndex((child) => child.id === button.dataset.itemId);
+    const index = parent.children.findIndex(
+      (child) => child.id === button.dataset.itemId,
+    );
     if (index < 0) return;
     const action = button.dataset.todoChildAction;
     pushUndo();
@@ -1881,18 +2925,32 @@ try {
     } else {
       const target = action === "up" ? index - 1 : index + 1;
       if (target < 0 || target >= parent.children.length) return;
-      [parent.children[index], parent.children[target]] = [parent.children[target], parent.children[index]];
+      [parent.children[index], parent.children[target]] = [
+        parent.children[target],
+        parent.children[index],
+      ];
     }
-    parent.completed = parent.children.length > 0 && parent.children.every((child) => child.completed);
-    node.updatedAt = now(); saveSoon(); renderTodoEditor(node); updateNodeCanvasPreview(node);
+    parent.completed =
+      parent.children.length > 0 &&
+      parent.children.every((child) => child.completed);
+    node.updatedAt = now();
+    saveSoon();
+    renderTodoEditor(node);
+    updateNodeCanvasPreview(node);
   }
   function formatChartData(chart) {
     return (Array.isArray(chart?.data) ? chart.data : [])
-      .map((point) => `${String(point.label || "").replace(/\s*\n\s*/g, " ")}, ${point.value}`)
+      .map(
+        (point) =>
+          `${String(point.label || "").replace(/\s*\n\s*/g, " ")}, ${point.value}`,
+      )
       .join("\n");
   }
   function parseChartData(value) {
-    const lines = String(value || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const lines = String(value || "")
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
     if (lines.length > 12) return null;
     const data = [];
     for (const line of lines) {
@@ -1905,25 +2963,100 @@ try {
     }
     return data;
   }
-  const CONTACT_SERVICES = ["Discord","Trello","YouTube","Roblox","Gmail","GitHub","Twitch","Instagram","Reddit"];
+  const CONTACT_SERVICES = [
+    "Discord",
+    "Trello",
+    "YouTube",
+    "Roblox",
+    "Gmail",
+    "GitHub",
+    "Twitch",
+    "Instagram",
+    "Reddit",
+  ];
   function renderContactEditor(node) {
-    const box=$("#contacts-editor"); if (!box) return; box.replaceChildren();
-    (node.contactEntries || []).forEach((entry,index) => {
-      const row=document.createElement("div"); row.className="contact-editor-row";
-      const service=document.createElement("select"); service.dataset.contactService=String(index); CONTACT_SERVICES.forEach((name)=>{const o=document.createElement("option");o.value=name;o.textContent=name;o.selected=name===entry.service;service.append(o);});
-      const label=document.createElement("input"); label.type="text"; label.placeholder=t("contacts.label"); label.value=entry.label||""; label.dataset.contactLabel=String(index);
-      const url=document.createElement("input"); url.type="url"; url.placeholder="https://"; url.value=entry.url||""; url.dataset.contactUrl=String(index);
-      const remove=document.createElement("button"); remove.type="button"; remove.className="icon-button"; remove.dataset.contactRemove=String(index); remove.setAttribute("aria-label",t("contacts.remove")); remove.textContent="×";
-      row.append(service,label,url,remove); box.append(row);
+    const box = $("#contacts-editor");
+    if (!box) return;
+    box.replaceChildren();
+    (node.contactEntries || []).forEach((entry, index) => {
+      const row = document.createElement("div");
+      row.className = "contact-editor-row";
+      const service = document.createElement("select");
+      service.dataset.contactService = String(index);
+      CONTACT_SERVICES.forEach((name) => {
+        const o = document.createElement("option");
+        o.value = name;
+        o.textContent = name;
+        o.selected = name === entry.service;
+        service.append(o);
+      });
+      const label = document.createElement("input");
+      label.type = "text";
+      label.placeholder = t("contacts.label");
+      label.value = entry.label || "";
+      label.dataset.contactLabel = String(index);
+      const url = document.createElement("input");
+      url.type = "url";
+      url.placeholder = "https://";
+      url.value = entry.url || "";
+      url.dataset.contactUrl = String(index);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "icon-button";
+      remove.dataset.contactRemove = String(index);
+      remove.setAttribute("aria-label", t("contacts.remove"));
+      remove.textContent = "×";
+      row.append(service, label, url, remove);
+      box.append(row);
     });
   }
   function readContactEditor() {
-    return $$(".contact-editor-row",$("#contacts-editor")).map((row)=>({service:$('[data-contact-service]',row).value,label:$('[data-contact-label]',row).value.trim(),url:$('[data-contact-url]',row).value.trim()}));
+    return $$(".contact-editor-row", $("#contacts-editor")).map((row) => ({
+      service: $("[data-contact-service]", row).value,
+      label: $("[data-contact-label]", row).value.trim(),
+      url: $("[data-contact-url]", row).value.trim(),
+    }));
   }
-  function commitContactEditor() { const n=getNode(selectedId); if (!n || n.type!=="contacts") return; const entries=readContactEditor(); for (const entry of entries) { if (!entry.url) continue; const safe=safeReferenceUrl(entry.url); if (!safe) { showToast(t("media.invalidUrl")); return; } entry.url=safe; } pushUndo(); n.contactEntries=entries; n.updatedAt=now(); saveSoon(); updateNodeCanvasPreview(n); }
-  $("#contact-add").addEventListener("click",()=>{ const n=getNode(selectedId); if(n?.type!=="contacts") return; pushUndo(); n.contactEntries ||= []; n.contactEntries.push({service:"GitHub",label:"",url:""}); saveSoon(); renderContactEditor(n); });
-  $("#contacts-editor").addEventListener("change",(event)=>{ if(event.target.matches("select,input")) commitContactEditor(); });
-  $("#contacts-editor").addEventListener("click",(event)=>{ const b=event.target.closest("[data-contact-remove]"); if(!b)return; const n=getNode(selectedId); if(!n)return; n.contactEntries.splice(Number(b.dataset.contactRemove),1); renderContactEditor(n); commitContactEditor(); });
+  function commitContactEditor() {
+    const n = getNode(selectedId);
+    if (!n || n.type !== "contacts") return;
+    const entries = readContactEditor();
+    for (const entry of entries) {
+      if (!entry.url) continue;
+      const safe = safeReferenceUrl(entry.url);
+      if (!safe) {
+        showToast(t("media.invalidUrl"));
+        return;
+      }
+      entry.url = safe;
+    }
+    pushUndo();
+    n.contactEntries = entries;
+    n.updatedAt = now();
+    saveSoon();
+    updateNodeCanvasPreview(n);
+  }
+  $("#contact-add").addEventListener("click", () => {
+    const n = getNode(selectedId);
+    if (n?.type !== "contacts") return;
+    pushUndo();
+    n.contactEntries ||= [];
+    n.contactEntries.push({ service: "GitHub", label: "", url: "" });
+    saveSoon();
+    renderContactEditor(n);
+  });
+  $("#contacts-editor").addEventListener("change", (event) => {
+    if (event.target.matches("select,input")) commitContactEditor();
+  });
+  $("#contacts-editor").addEventListener("click", (event) => {
+    const b = event.target.closest("[data-contact-remove]");
+    if (!b) return;
+    const n = getNode(selectedId);
+    if (!n) return;
+    n.contactEntries.splice(Number(b.dataset.contactRemove), 1);
+    renderContactEditor(n);
+    commitContactEditor();
+  });
   function updateInspector() {
     const multi = selectedIds.size > 1;
     const multiPanel = $("#multi-selection");
@@ -1931,8 +3064,9 @@ try {
     $(".inspector-empty").hidden = multi || Boolean(getNode(selectedId));
     if (multi) {
       $("#node-form").hidden = true;
-      $("#multi-selection-count").textContent = t("node.selectionCount")
-        .replace("{count}", String(selectedIds.size));
+      $("#multi-selection-count").textContent = t(
+        "node.selectionCount",
+      ).replace("{count}", String(selectedIds.size));
       return;
     }
     const node = getNode(selectedId);
@@ -1941,12 +3075,16 @@ try {
       return;
     }
     $("#node-form").hidden = false;
-    $("#inspector-type").textContent = t(`node.type.${node.type}`).toUpperCase();
+    $("#inspector-type").textContent = t(
+      `node.type.${node.type}`,
+    ).toUpperCase();
     $("#inspector-title").textContent = node.title || t("node.edit");
     $("#node-title").value = node.title || "";
     $("#node-content").value = node.content || "";
-    $("#node-content-label").textContent = node.type === "script" ? t("node.code") : t("node.content");
-    $("#node-content-label").htmlFor = node.type === "script" ? "script-code" : "node-content";
+    $("#node-content-label").textContent =
+      node.type === "script" ? t("node.code") : t("node.content");
+    $("#node-content-label").htmlFor =
+      node.type === "script" ? "script-code" : "node-content";
     $("#node-content-label").hidden = node.type === "chart";
     $("#node-content").hidden = node.type === "script" || node.type === "chart";
     $("#script-editor").hidden = node.type !== "script";
@@ -1955,23 +3093,44 @@ try {
     $("#node-url").value = node.url || "";
     $("#media-options").hidden = node.type !== "media";
     $("#media-url").value = node.mediaUrl || "";
-    $("#media-kind").value = ["image", "video", "audio", "link", "embed"].includes(node.mediaKind) ? node.mediaKind : "image";
+    $("#media-kind").value = [
+      "image",
+      "video",
+      "audio",
+      "link",
+      "embed",
+    ].includes(node.mediaKind)
+      ? node.mediaKind
+      : "image";
     $("#contacts-options").hidden = node.type !== "contacts";
     $("#datetime-options").hidden = node.type !== "datetime";
-    $("#datetime-source").value = node.datetimeMode === "custom" ? "custom" : "current";
-    $("#datetime-value").value = node.datetimeValue || toLocalDateTimeValue(new Date());
+    $("#datetime-source").value =
+      node.datetimeMode === "custom" ? "custom" : "current";
+    $("#datetime-value").value =
+      node.datetimeValue || toLocalDateTimeValue(new Date());
     $("#datetime-value").disabled = node.datetimeMode !== "custom";
-    $("#datetime-format").value = ["locale","mdy","dmy","ymd","iso"].includes(node.dateFormat) ? node.dateFormat : "locale";
+    $("#datetime-format").value = [
+      "locale",
+      "mdy",
+      "dmy",
+      "ymd",
+      "iso",
+    ].includes(node.dateFormat)
+      ? node.dateFormat
+      : "locale";
     $("#datetime-show-date").checked = node.showDate !== false;
     $("#datetime-show-time").checked = node.showTime !== false;
     $("#datetime-time-format").value = node.timeFormat === "12" ? "12" : "24";
     renderContactEditor(node);
     $("#script-options").hidden = node.type !== "script";
     $("#chart-options").hidden = node.type !== "chart";
-    $("#chart-type").value =
-      ["pie", "bar", "line"].includes(node.chart?.type) ? node.chart.type : "bar";
+    $("#chart-type").value = ["pie", "bar", "line"].includes(node.chart?.type)
+      ? node.chart.type
+      : "bar";
     $("#chart-data").value = formatChartData(node.chart);
-    const scriptLanguage = SCRIPT_LANGUAGES.some(([id]) => id === node.language) ? node.language : "javascript";
+    const scriptLanguage = SCRIPT_LANGUAGES.some(([id]) => id === node.language)
+      ? node.language
+      : "javascript";
     $("#script-language").value = scriptLanguage;
     if (node.type === "script") {
       lastScriptLanguage = scriptLanguage;
@@ -1993,7 +3152,8 @@ try {
     const status = taskStatus(node);
     $("#node-status").textContent = status || t("node.visual");
     $("#node-status").className = `status-pill ${status || ""}`;
-    $("#node-position").textContent = `x ${Math.round(node.x)} · y ${Math.round(node.y)}`;
+    $("#node-position").textContent =
+      `x ${Math.round(node.x)} · y ${Math.round(node.y)}`;
     renderNodeStyleChoices(node);
     const list = $("#connection-list");
     list.innerHTML = "";
@@ -2010,31 +3170,42 @@ try {
       });
   }
   function nodeDimensions(type) {
-    return type === "group" ? { width: 300, height: 210 }
-      : type === "chart" ? { width: 300, height: 220 }
-        : type === "script" ? { width: 270, height: 180 }
-          : type === "reference" ? { width: 250, height: 130 }
-            : type === "todo" ? { width: 250, height: 170 }
-              : type === "shortcut" ? { width: 240, height: 160 }
-              : type === "media" ? { width: 280, height: 220 }
-              : type === "contacts" ? { width: 280, height: 220 }
-              : type === "datetime" ? { width: 250, height: 150 }
-              : { width: 194, height: 112 };
+    return type === "group"
+      ? { width: 300, height: 210 }
+      : type === "chart"
+        ? { width: 300, height: 220 }
+        : type === "script"
+          ? { width: 270, height: 180 }
+          : type === "reference"
+            ? { width: 250, height: 130 }
+            : type === "todo"
+              ? { width: 250, height: 170 }
+              : type === "shortcut"
+                ? { width: 240, height: 160 }
+                : type === "media"
+                  ? { width: 280, height: 220 }
+                  : type === "contacts"
+                    ? { width: 280, height: 220 }
+                    : type === "datetime"
+                      ? { width: 250, height: 150 }
+                      : { width: 194, height: 112 };
   }
   function resizeMinimum(node) {
     return node.type === "group"
       ? { width: 260, height: 180 }
       : node.type === "chart"
         ? { width: 220, height: 160 }
-      : node.type === "script"
-        ? { width: 200, height: 140 }
-        : node.type === "shortcut"
-          ? { width: 180, height: 120 }
-          : node.type === "media"
-            ? { width: 200, height: 150 }
-            : node.type === "contacts" ? { width: 200, height: 150 }
-            : node.type === "datetime" ? { width: 180, height: 110 }
-        : { width: 150, height: 96 };
+        : node.type === "script"
+          ? { width: 200, height: 140 }
+          : node.type === "shortcut"
+            ? { width: 180, height: 120 }
+            : node.type === "media"
+              ? { width: 200, height: 150 }
+              : node.type === "contacts"
+                ? { width: 200, height: 150 }
+                : node.type === "datetime"
+                  ? { width: 180, height: 110 }
+                  : { width: 150, height: 96 };
   }
   function connectionPreferences() {
     const settings = doc.settings || {};
@@ -2052,10 +3223,24 @@ try {
     if (line === "dotted") return "1 5";
     return kind === "depends" ? "7 5" : "3 5";
   }
-  function connectionGeometry(from, to, offset = { x: 0, y: 0 }, obstacles = [], startPort = null, endPort = null) {
+  function connectionGeometry(
+    from,
+    to,
+    offset = { x: 0, y: 0 },
+    obstacles = [],
+    startPort = null,
+    endPort = null,
+  ) {
     const prefs = connectionPreferences();
     return {
-      ...ProjectiumCore.routeConnection(from, to, { curve: prefs.curve, offset, obstacles, padding: 16, startPort, endPort }),
+      ...ProjectiumCore.routeConnection(from, to, {
+        curve: prefs.curve,
+        offset,
+        obstacles,
+        padding: 16,
+        startPort,
+        endPort,
+      }),
       dash: connectionDash("depends", prefs.line),
     };
   }
@@ -2079,15 +3264,24 @@ try {
       url: "",
       mediaUrl: "",
       mediaKind: "image",
-      contactEntries: [], dateFormat: "locale", datetimeMode: "current", datetimeValue: "", showDate: true, showTime: true, timeFormat: "24",
+      contactEntries: [],
+      dateFormat: "locale",
+      datetimeMode: "current",
+      datetimeValue: "",
+      showDate: true,
+      showTime: true,
+      timeFormat: "24",
       language: type === "script" ? lastScriptLanguage : "javascript",
       items: [],
       subtasks: [],
-      chart: { type: "bar", data: [
-        { label: "Alpha", value: 32 },
-        { label: "Beta", value: 24 },
-        { label: "Gamma", value: 18 },
-      ] },
+      chart: {
+        type: "bar",
+        data: [
+          { label: "Alpha", value: 32 },
+          { label: "Beta", value: 24 },
+          { label: "Gamma", value: 18 },
+        ],
+      },
       shortcutId: "",
       shortcutTargets: [],
       pinned: false,
@@ -2117,10 +3311,19 @@ try {
     const left = rect.left + doc.viewport.x + node.x * zoom;
     const top = rect.top + doc.viewport.y + node.y * zoom;
     const right = left + (node.width || size.width) * zoom;
-    const bottom = top + (node.type === "group" && node.collapsed ? 48 : node.height || size.height) * zoom;
+    const bottom =
+      top +
+      (node.type === "group" && node.collapsed
+        ? 48
+        : node.height || size.height) *
+        zoom;
     const margin = 20;
-    return left >= rect.left + margin && top >= rect.top + margin
-      && right <= rect.right - margin && bottom <= rect.bottom - margin;
+    return (
+      left >= rect.left + margin &&
+      top >= rect.top + margin &&
+      right <= rect.right - margin &&
+      bottom <= rect.bottom - margin
+    );
   }
   function findOpenNodePosition(type) {
     const { width, height } = nodeDimensions(type);
@@ -2145,7 +3348,10 @@ try {
         const nodeY = Number(node.y) || 0;
         const defaults = nodeDimensions(node.type);
         const nodeWidth = node.width || defaults.width;
-        const nodeHeight = node.collapsed && node.type === "group" ? 48 : node.height || defaults.height;
+        const nodeHeight =
+          node.collapsed && node.type === "group"
+            ? 48
+            : node.height || defaults.height;
         const overlapsX =
           position.x - gap < nodeX + nodeWidth &&
           position.x + width + gap > nodeX;
@@ -2169,7 +3375,8 @@ try {
     updateHistoryButtons();
   }
   function updateHistoryButtons() {
-    const undoButton = $("#undo-button"), redoButton = $("#redo-button");
+    const undoButton = $("#undo-button"),
+      redoButton = $("#redo-button");
     if (undoButton) undoButton.disabled = !undoStack.length || storageReadOnly;
     if (redoButton) redoButton.disabled = !redoStack.length || storageReadOnly;
   }
@@ -2209,7 +3416,11 @@ try {
     const remove = new Set(selected);
     const groupsWithChildren = selected
       .map(getNode)
-      .filter((node) => node?.type === "group" && doc.nodes.some((item) => item.parentGroupId === node.id));
+      .filter(
+        (node) =>
+          node?.type === "group" &&
+          doc.nodes.some((item) => item.parentGroupId === node.id),
+      );
     const cascade = groupsWithChildren.length
       ? window.confirm(t("node.group.deleteChildren"))
       : false;
@@ -2217,21 +3428,31 @@ try {
       const pending = [...groupsWithChildren.map((node) => node.id)];
       while (pending.length) {
         const parentId = pending.pop();
-        doc.nodes.filter((item) => item.parentGroupId === parentId).forEach((child) => {
-          if (!remove.has(child.id)) {
-            remove.add(child.id);
-            if (child.type === "group") pending.push(child.id);
-          }
-        });
+        doc.nodes
+          .filter((item) => item.parentGroupId === parentId)
+          .forEach((child) => {
+            if (!remove.has(child.id)) {
+              remove.add(child.id);
+              if (child.type === "group") pending.push(child.id);
+            }
+          });
       }
     } else {
       doc.nodes.forEach((item) => {
-        if (remove.has(item.parentGroupId) && !remove.has(item.id)) item.parentGroupId = null;
+        if (remove.has(item.parentGroupId) && !remove.has(item.id))
+          item.parentGroupId = null;
       });
     }
-    doc.nodes.forEach((item) => { if (item.type === "shortcut") item.shortcutTargets = (item.shortcutTargets || []).filter((id) => !remove.has(id)); });
+    doc.nodes.forEach((item) => {
+      if (item.type === "shortcut")
+        item.shortcutTargets = (item.shortcutTargets || []).filter(
+          (id) => !remove.has(id),
+        );
+    });
     doc.nodes = doc.nodes.filter((item) => !remove.has(item.id));
-    doc.edges = doc.edges.filter((edge) => !remove.has(edge.from) && !remove.has(edge.to));
+    doc.edges = doc.edges.filter(
+      (edge) => !remove.has(edge.from) && !remove.has(edge.to),
+    );
     setSelection([]);
     saveSoon();
     render();
@@ -2240,17 +3461,21 @@ try {
   function duplicateSelected() {
     if (storageReadOnly) return;
     const selected = [...selectedIds].map(getNode).filter(Boolean);
-    if (!selected.length && getNode(selectedId)) selected.push(getNode(selectedId));
+    if (!selected.length && getNode(selectedId))
+      selected.push(getNode(selectedId));
     if (!selected.length) return;
     pushUndo();
     const sourceIds = new Set(selected.map((node) => node.id));
-    const addDescendants = (parentId) => doc.nodes
-      .filter((item) => item.parentGroupId === parentId)
-      .forEach((child) => {
-        if (!sourceIds.has(child.id)) sourceIds.add(child.id);
-        if (child.type === "group") addDescendants(child.id);
-      });
-    selected.filter((node) => node.type === "group").forEach((node) => addDescendants(node.id));
+    const addDescendants = (parentId) =>
+      doc.nodes
+        .filter((item) => item.parentGroupId === parentId)
+        .forEach((child) => {
+          if (!sourceIds.has(child.id)) sourceIds.add(child.id);
+          if (child.type === "group") addDescendants(child.id);
+        });
+    selected
+      .filter((node) => node.type === "group")
+      .forEach((node) => addDescendants(node.id));
     const sources = doc.nodes.filter((node) => sourceIds.has(node.id));
     const idMap = new Map(sources.map((node) => [node.id, uid("node")]));
     const copies = sources.map((source) => ({
@@ -2259,40 +3484,61 @@ try {
       title: `${source.title || t("node.untitled")} ${t("node.copySuffix")}`,
       x: source.x + 28,
       y: source.y + 28,
-      items: Array.isArray(source.items) ? source.items.map((item) => ({ ...item, id: uid("item") })) : [],
+      items: Array.isArray(source.items)
+        ? source.items.map((item) => ({ ...item, id: uid("item") }))
+        : [],
       parentGroupId: idMap.get(source.parentGroupId) || source.parentGroupId,
       zIndex: doc.nodes.length + sources.indexOf(source),
       createdAt: now(),
       updatedAt: now(),
     }));
-    const copiedEdges = doc.edges.filter((edge) => sourceIds.has(edge.from) && sourceIds.has(edge.to))
-      .map((edge) => ({ ...edge, id: uid("edge"), from: idMap.get(edge.from), to: idMap.get(edge.to) }));
+    const copiedEdges = doc.edges
+      .filter((edge) => sourceIds.has(edge.from) && sourceIds.has(edge.to))
+      .map((edge) => ({
+        ...edge,
+        id: uid("edge"),
+        from: idMap.get(edge.from),
+        to: idMap.get(edge.to),
+      }));
     doc.nodes.push(...copies);
     doc.edges.push(...copiedEdges);
     setSelection(copies.map((node) => node.id));
     saveSoon();
     render();
-    showToast(t("node.duplicatedCount").replace("{count}", String(copies.length)));
+    showToast(
+      t("node.duplicatedCount").replace("{count}", String(copies.length)),
+    );
   }
   let nodeClipboard = null;
   function clipboardSelection() {
     const roots = [...selectedIds].map(getNode).filter(Boolean);
     if (!roots.length && getNode(selectedId)) roots.push(getNode(selectedId));
     const ids = new Set(roots.map((node) => node.id));
-    const collect = (parentId) => doc.nodes.filter((node) => node.parentGroupId === parentId).forEach((child) => {
-      ids.add(child.id);
-      if (child.type === "group") collect(child.id);
-    });
-    roots.filter((node) => node.type === "group").forEach((node) => collect(node.id));
-    const nodes = doc.nodes.filter((node) => ids.has(node.id)).map((node) => JSON.parse(JSON.stringify(node)));
-    const edges = doc.edges.filter((edge) => ids.has(edge.from) && ids.has(edge.to)).map((edge) => JSON.parse(JSON.stringify(edge)));
+    const collect = (parentId) =>
+      doc.nodes
+        .filter((node) => node.parentGroupId === parentId)
+        .forEach((child) => {
+          ids.add(child.id);
+          if (child.type === "group") collect(child.id);
+        });
+    roots
+      .filter((node) => node.type === "group")
+      .forEach((node) => collect(node.id));
+    const nodes = doc.nodes
+      .filter((node) => ids.has(node.id))
+      .map((node) => JSON.parse(JSON.stringify(node)));
+    const edges = doc.edges
+      .filter((edge) => ids.has(edge.from) && ids.has(edge.to))
+      .map((edge) => JSON.parse(JSON.stringify(edge)));
     return { nodes, edges };
   }
   function copySelectedNodes() {
     const copied = clipboardSelection();
     if (!copied.nodes.length) return false;
     nodeClipboard = copied;
-    showToast(t("keyboard.copied").replace("{count}", String(copied.nodes.length)));
+    showToast(
+      t("keyboard.copied").replace("{count}", String(copied.nodes.length)),
+    );
     return true;
   }
   function cutSelectedNodes() {
@@ -2302,31 +3548,56 @@ try {
   function pasteNodes() {
     if (storageReadOnly || !nodeClipboard?.nodes.length) return;
     pushUndo();
-    const idMap = new Map(nodeClipboard.nodes.map((node) => [node.id, uid("node")]));
-    const renewRows = (rows, prefix) => (rows || []).map((row) => ({
-      ...row,
-      id: uid(prefix),
-      children: Array.isArray(row.children) ? renewRows(row.children, `${prefix}_child`) : undefined,
-    })).map((row) => { if (row.children === undefined) delete row.children; return row; });
+    const idMap = new Map(
+      nodeClipboard.nodes.map((node) => [node.id, uid("node")]),
+    );
+    const renewRows = (rows, prefix) =>
+      (rows || [])
+        .map((row) => ({
+          ...row,
+          id: uid(prefix),
+          children: Array.isArray(row.children)
+            ? renewRows(row.children, `${prefix}_child`)
+            : undefined,
+        }))
+        .map((row) => {
+          if (row.children === undefined) delete row.children;
+          return row;
+        });
     const copies = nodeClipboard.nodes.map((source, index) => {
       const copy = JSON.parse(JSON.stringify(source));
       copy.id = idMap.get(source.id);
       copy.title = `${source.title || t("node.untitled")} ${t("node.copySuffix")}`;
       copy.shortcutId = "";
-      copy.shortcutTargets = (source.shortcutTargets || []).map((id) => idMap.get(id) || id);
-      copy.parentGroupId = idMap.get(source.parentGroupId) || source.parentGroupId || null;
+      copy.shortcutTargets = (source.shortcutTargets || []).map(
+        (id) => idMap.get(id) || id,
+      );
+      copy.parentGroupId =
+        idMap.get(source.parentGroupId) || source.parentGroupId || null;
       copy.x = (Number(source.x) || 0) + 32;
       copy.y = (Number(source.y) || 0) + 32;
       copy.zIndex = doc.nodes.length + index;
       copy.items = renewRows(source.items, "item");
       copy.subtasks = renewRows(source.subtasks, "subtask");
-      copy.createdAt = now(); copy.updatedAt = now();
+      copy.createdAt = now();
+      copy.updatedAt = now();
       return copy;
     });
-    const copiedEdges = nodeClipboard.edges.map((edge) => ({ ...edge, id: uid("edge"), from: idMap.get(edge.from), to: idMap.get(edge.to) }));
-    doc.nodes.push(...copies); doc.edges.push(...copiedEdges);
-    setSelection(copies.filter((node) => !node.parentGroupId || !idMap.has(node.parentGroupId)).map((node) => node.id));
-    saveSoon(); render();
+    const copiedEdges = nodeClipboard.edges.map((edge) => ({
+      ...edge,
+      id: uid("edge"),
+      from: idMap.get(edge.from),
+      to: idMap.get(edge.to),
+    }));
+    doc.nodes.push(...copies);
+    doc.edges.push(...copiedEdges);
+    setSelection(
+      copies
+        .filter((node) => !node.parentGroupId || !idMap.has(node.parentGroupId))
+        .map((node) => node.id),
+    );
+    saveSoon();
+    render();
     showToast(t("keyboard.pasted").replace("{count}", String(copies.length)));
   }
   function bringSelected(front) {
@@ -2335,8 +3606,12 @@ try {
     if (!nodes.length) return;
     pushUndo();
     const values = doc.nodes.map((item) => item.zIndex || 0);
-    const base = front ? Math.max(...values, 0) + 1 : Math.min(...values, 0) - nodes.length;
-    nodes.forEach((node, index) => { node.zIndex = base + index; });
+    const base = front
+      ? Math.max(...values, 0) + 1
+      : Math.min(...values, 0) - nodes.length;
+    nodes.forEach((node, index) => {
+      node.zIndex = base + index;
+    });
     saveSoon();
     render();
   }
@@ -2348,7 +3623,9 @@ try {
     const minX = Math.min(...nodes.map((node) => node.x));
     const minY = Math.min(...nodes.map((node) => node.y));
     const maxX = Math.max(...nodes.map((node) => node.x + (node.width || 194)));
-    const maxY = Math.max(...nodes.map((node) => node.y + (node.height || 112)));
+    const maxY = Math.max(
+      ...nodes.map((node) => node.y + (node.height || 112)),
+    );
     const width = Math.max(260, maxX - minX + 48);
     const height = Math.max(180, maxY - minY + 68);
     const lowestZ = Math.min(...nodes.map((node) => node.zIndex || 0));
@@ -2398,13 +3675,20 @@ try {
   }
   function selectedNodes() {
     const nodes = [...selectedIds].map(getNode).filter(Boolean);
-    return nodes.length ? nodes : getNode(selectedId) ? [getNode(selectedId)] : [];
+    return nodes.length
+      ? nodes
+      : getNode(selectedId)
+        ? [getNode(selectedId)]
+        : [];
   }
   function applyNodeStyleToSelection(update) {
     const nodes = selectedNodes();
     if (!nodes.length) return;
     pushUndo();
-    nodes.forEach((node) => { update(node); node.updatedAt = now(); });
+    nodes.forEach((node) => {
+      update(node);
+      node.updatedAt = now();
+    });
     saveSoon();
     render();
   }
@@ -2412,17 +3696,21 @@ try {
     const nodes = selectedNodes();
     if (!nodes.length) return;
     const shouldPin = !nodes.every((node) => node.pinned);
-    applyNodeStyleToSelection((node) => { node.pinned = shouldPin; });
+    applyNodeStyleToSelection((node) => {
+      node.pinned = shouldPin;
+    });
   }
   let pan = null;
   let panFrame = null;
   let viewportRenderFrame = null;
   function groupDescendantIds(groupId, result = new Set()) {
-    doc.nodes.filter((item) => item.parentGroupId === groupId).forEach((child) => {
-      if (result.has(child.id)) return;
-      result.add(child.id);
-      if (child.type === "group") groupDescendantIds(child.id, result);
-    });
+    doc.nodes
+      .filter((item) => item.parentGroupId === groupId)
+      .forEach((child) => {
+        if (result.has(child.id)) return;
+        result.add(child.id);
+        if (child.type === "group") groupDescendantIds(child.id, result);
+      });
     return result;
   }
   function beginNodeResize(event, node) {
@@ -2431,9 +3719,22 @@ try {
     event.preventDefault();
     event.stopPropagation();
     const defaults = nodeDimensions(node.type);
-    resize = { id: node.id, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-      latestX: event.clientX, latestY: event.clientY, width: node.width || defaults.width, height: node.height || defaults.height, moved: false };
-    try { canvas.setPointerCapture(event.pointerId); } catch { resize = null; }
+    resize = {
+      id: node.id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      latestX: event.clientX,
+      latestY: event.clientY,
+      width: node.width || defaults.width,
+      height: node.height || defaults.height,
+      moved: false,
+    };
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      resize = null;
+    }
   }
   function onNodePointerDown(event) {
     if (storageReadOnly) return;
@@ -2445,11 +3746,14 @@ try {
       return;
     }
     if (event.target.closest("[data-node-control], a")) return;
-    if (node.type === "group" && !event.target.closest(".group-header-drag")) return;
+    if (node.type === "group" && !event.target.closest(".group-header-drag"))
+      return;
     if (event.ctrlKey || event.metaKey || node.pinned) return;
     if (!selectedIds.has(node.id)) selectNode(node.id, false);
     const moveIds = new Set(selectedIds);
-    [...moveIds].map(getNode).filter((item) => item?.type === "group")
+    [...moveIds]
+      .map(getNode)
+      .filter((item) => item?.type === "group")
       .forEach((group) => groupDescendantIds(group.id, moveIds));
     if (node.type === "group") groupDescendantIds(node.id, moveIds);
     event.preventDefault();
@@ -2464,10 +3768,14 @@ try {
       startY: event.clientY,
       latestX: event.clientX,
       latestY: event.clientY,
-      positions: Object.fromEntries([...moveIds].map((id) => {
-        const item = getNode(id);
-        return item ? [id, { x: item.x, y: item.y }] : null;
-      }).filter(Boolean)),
+      positions: Object.fromEntries(
+        [...moveIds]
+          .map((id) => {
+            const item = getNode(id);
+            return item ? [id, { x: item.x, y: item.y }] : null;
+          })
+          .filter(Boolean),
+      ),
       moved: false,
     };
     try {
@@ -2483,9 +3791,16 @@ try {
   function drawCurrentEdges() {
     const activeNodes = visibleNodes();
     const activeIds = new Set(activeNodes.map((item) => item.id));
-    const bundles = ProjectiumCore.bundleVisibleEdges(doc.edges, doc.nodes)
-      .filter((bundle) => activeIds.has(bundle.from.id) && activeIds.has(bundle.to.id));
-    const ports = ProjectiumCore.layoutConnectionPorts(bundles, doc.nodes).ports;
+    const bundles = ProjectiumCore.bundleVisibleEdges(
+      doc.edges,
+      doc.nodes,
+    ).filter(
+      (bundle) => activeIds.has(bundle.from.id) && activeIds.has(bundle.to.id),
+    );
+    const ports = ProjectiumCore.layoutConnectionPorts(
+      bundles,
+      doc.nodes,
+    ).ports;
     const rendered = nodesInViewport(activeNodes);
     drawEdges(new Set(rendered.map((item) => item.id)), bundles, ports);
   }
@@ -2498,7 +3813,8 @@ try {
       pushUndo();
     }
     drag.ids.forEach((id) => {
-      const node = getNode(id), start = drag.positions[id];
+      const node = getNode(id),
+        start = drag.positions[id];
       if (!node || !start) return;
       node.x = snapCanvasCoordinate(start.x + deltaX);
       node.y = snapCanvasCoordinate(start.y + deltaY);
@@ -2508,7 +3824,9 @@ try {
         element.style.transform = `translate3d(${node.x}px,${node.y}px,0)`;
       }
       if (node.type === "group") {
-        const handle = $(`.group-resize-proxy[data-group-id="${CSS.escape(node.id)}"]`);
+        const handle = $(
+          `.group-resize-proxy[data-group-id="${CSS.escape(node.id)}"]`,
+        );
         if (handle) {
           handle.style.left = `${node.x + (node.width || nodeDimensions(node.type).width) - 18}px`;
           handle.style.top = `${node.y + (node.height || nodeDimensions(node.type).height) - 18}px`;
@@ -2528,7 +3846,10 @@ try {
       pushUndo();
     }
     const minimum = resizeMinimum(node);
-    const snapSize = (value, min) => doc.settings?.snapToGrid ? Math.max(Math.ceil(min / 20) * 20, Math.round(value / 20) * 20) : Math.max(min, value);
+    const snapSize = (value, min) =>
+      doc.settings?.snapToGrid
+        ? Math.max(Math.ceil(min / 20) * 20, Math.round(value / 20) * 20)
+        : Math.max(min, value);
     node.width = snapSize(resize.width + dx, minimum.width);
     node.height = snapSize(resize.height + dy, minimum.height);
     const element = $(`.node[data-id="${CSS.escape(node.id)}"]`);
@@ -2538,7 +3859,10 @@ try {
       if (node.type === "todo") {
         const content = $(".node-content", element);
         const list = $(".todo-preview-list", content);
-        if (content && content.dataset.todoPreviewLimit !== String(todoPreviewLimit(node))) {
+        if (
+          content &&
+          content.dataset.todoPreviewLimit !== String(todoPreviewLimit(node))
+        ) {
           renderTodoPreview(node, content);
         } else if (list) {
           list.style.maxHeight = `${Math.max(72, node.height - 55)}px`;
@@ -2546,7 +3870,9 @@ try {
       }
     }
     if (node.type === "group") {
-      const handle = $(`.group-resize-proxy[data-group-id="${CSS.escape(node.id)}"]`);
+      const handle = $(
+        `.group-resize-proxy[data-group-id="${CSS.escape(node.id)}"]`,
+      );
       if (handle) {
         handle.style.left = `${node.x + node.width - 18}px`;
         handle.style.top = `${node.y + node.height - 18}px`;
@@ -2603,28 +3929,45 @@ try {
     const moved = drag.moved;
     const draggedId = drag.id;
     const movedIds = [...drag.ids];
-    if (moved) movedIds.forEach((id) => {
-      const node = getNode(id);
-      if (node) node.updatedAt = now();
-    });
+    if (moved)
+      movedIds.forEach((id) => {
+        const node = getNode(id);
+        if (node) node.updatedAt = now();
+      });
     drag = null;
     $$(".node.dragging").forEach((element) =>
       element.classList.remove("dragging"),
     );
     if (moved) {
-      if (getNode(draggedId)?.type !== "group") movedIds.map(getNode).filter((node) => node && node.type !== "group")
-        .forEach((node) => {
-          const centerX = node.x + (node.width || 194) / 2;
-          const centerY = node.y + (node.height || 112) / 2;
-          const target = doc.nodes.filter((group) => {
-            if (group.type !== "group" || group.id === node.id || group.collapsed) return false;
-            return centerX >= group.x + 10 && centerX <= group.x + (group.width || 300) - 10 &&
-              centerY >= group.y + 46 && centerY <= group.y + (group.height || 210) - 10;
-          }).sort((a, b) => a.width * a.height - b.width * b.height)[0];
-          node.parentGroupId = target?.id || null;
-        });
+      if (getNode(draggedId)?.type !== "group")
+        movedIds
+          .map(getNode)
+          .filter((node) => node && node.type !== "group")
+          .forEach((node) => {
+            const centerX = node.x + (node.width || 194) / 2;
+            const centerY = node.y + (node.height || 112) / 2;
+            const target = doc.nodes
+              .filter((group) => {
+                if (
+                  group.type !== "group" ||
+                  group.id === node.id ||
+                  group.collapsed
+                )
+                  return false;
+                return (
+                  centerX >= group.x + 10 &&
+                  centerX <= group.x + (group.width || 300) - 10 &&
+                  centerY >= group.y + 46 &&
+                  centerY <= group.y + (group.height || 210) - 10
+                );
+              })
+              .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+            node.parentGroupId = target?.id || null;
+          });
       suppressNodeClickId = draggedId;
-      setTimeout(() => { if (suppressNodeClickId === draggedId) suppressNodeClickId = null; }, 0);
+      setTimeout(() => {
+        if (suppressNodeClickId === draggedId) suppressNodeClickId = null;
+      }, 0);
       saveSoon();
       render();
     }
@@ -2641,7 +3984,9 @@ try {
   canvas.addEventListener("pointerdown", (event) => {
     if (
       (event.button !== 0 && event.button !== 1) ||
-      event.target.closest(".node, #context-menu, .zoom-control, .empty-state, button, input, textarea, select")
+      event.target.closest(
+        ".node, #context-menu, .zoom-control, .empty-state, button, input, textarea, select",
+      )
     )
       return;
     pan = {
@@ -2688,7 +4033,12 @@ try {
   canvas.addEventListener(
     "wheel",
     (event) => {
-      if (event.target.closest("#context-menu, .script-preview-code, .todo-preview-list, .code-editor")) return;
+      if (
+        event.target.closest(
+          "#context-menu, .script-preview-code, .todo-preview-list, .code-editor",
+        )
+      )
+        return;
       event.preventDefault();
       setZoom(
         doc.viewport.zoom * (event.deltaY > 0 ? 0.92 : 1.08),
@@ -2720,16 +4070,27 @@ try {
     const node = getNode(id);
     if (!node) return;
     const size = ProjectiumCore.effectiveSize(node);
-    doc.viewport.x = canvas.clientWidth / 2 - (node.x + size.width / 2) * doc.viewport.zoom;
-    doc.viewport.y = canvas.clientHeight / 2 - (node.y + size.height / 2) * doc.viewport.zoom;
+    doc.viewport.x =
+      canvas.clientWidth / 2 - (node.x + size.width / 2) * doc.viewport.zoom;
+    doc.viewport.y =
+      canvas.clientHeight / 2 - (node.y + size.height / 2) * doc.viewport.zoom;
     applyViewportTransform();
     scheduleViewportRender();
     saveSoon();
   }
   function openNodeByReference(reference) {
     let decoded = String(reference || "").replace(/^#/, "");
-    try { decoded = decodeURIComponent(decoded); } catch { /* Treat malformed escapes as literal IDs. */ }
-    const node = doc.nodes.find((candidate) => candidate.id === decoded || candidate.shortcutId === decoded || nodeReferenceId(candidate) === decoded);
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch {
+      /* Treat malformed escapes as literal IDs. */
+    }
+    const node = doc.nodes.find(
+      (candidate) =>
+        candidate.id === decoded ||
+        candidate.shortcutId === decoded ||
+        nodeReferenceId(candidate) === decoded,
+    );
     if (!node) return false;
     let parentId = node.parentGroupId;
     while (parentId) {
@@ -2752,7 +4113,9 @@ try {
     history.pushState(null, "", `#${encodeURIComponent(ref)}`);
     openNodeByReference(ref);
   });
-  window.addEventListener("hashchange", () => { if (location.hash) openNodeByReference(location.hash); });
+  window.addEventListener("hashchange", () => {
+    if (location.hash) openNodeByReference(location.hash);
+  });
   function fitNodesInView(nodes) {
     if (!nodes.length) return;
     const bounds = nodes.map((node) => {
@@ -2766,9 +4129,18 @@ try {
     const graphWidth = Math.max(1, maxX - minX + 80);
     const graphHeight = Math.max(1, maxY - minY + 80);
     const maxZoom = Number(doc.settings.zoomMax) || 1.8;
-    doc.viewport.zoom = Math.max(0.45, Math.min(maxZoom, canvas.clientWidth / graphWidth, canvas.clientHeight / graphHeight));
-    doc.viewport.x = (canvas.clientWidth - (minX + maxX) * doc.viewport.zoom) / 2;
-    doc.viewport.y = (canvas.clientHeight - (minY + maxY) * doc.viewport.zoom) / 2;
+    doc.viewport.zoom = Math.max(
+      0.45,
+      Math.min(
+        maxZoom,
+        canvas.clientWidth / graphWidth,
+        canvas.clientHeight / graphHeight,
+      ),
+    );
+    doc.viewport.x =
+      (canvas.clientWidth - (minX + maxX) * doc.viewport.zoom) / 2;
+    doc.viewport.y =
+      (canvas.clientHeight - (minY + maxY) * doc.viewport.zoom) / 2;
     applyViewportTransform();
     scheduleViewportRender();
   }
@@ -2821,7 +4193,12 @@ try {
     dialog.showModal();
   }
   function wouldCycle(from, to) {
-    return ProjectiumCore.wouldCreateDependencyCycle(doc.nodes, doc.edges, from, to);
+    return ProjectiumCore.wouldCreateDependencyCycle(
+      doc.nodes,
+      doc.edges,
+      from,
+      to,
+    );
   }
   function createEdge(from, to, kind) {
     if (storageReadOnly) return;
@@ -2844,9 +4221,21 @@ try {
     showToast(`${kind} criado.`);
   }
   function layoutNodeSet(nodes, edges, originX, originY) {
-    const layout = ProjectiumCore.autoLayout(nodes, edges, { x: originX, y: originY, columnGap: 112, rowGap: 48, sweeps: 8 });
+    const layout = ProjectiumCore.autoLayout(nodes, edges, {
+      x: originX,
+      y: originY,
+      columnGap: 112,
+      rowGap: 48,
+      sweeps: 8,
+    });
     const positions = new Map(layout.nodes.map((node) => [node.id, node]));
-    nodes.forEach((node) => { const position = positions.get(node.id); if (position) { node.x = position.x; node.y = position.y; } });
+    nodes.forEach((node) => {
+      const position = positions.get(node.id);
+      if (position) {
+        node.x = position.x;
+        node.y = position.y;
+      }
+    });
     return layout.bounds;
   }
   function moveGroupTree(groupId, dx, dy) {
@@ -2855,46 +4244,81 @@ try {
     ids.add(groupId);
     ids.forEach((id) => {
       const node = getNode(id);
-      if (node) { node.x += dx; node.y += dy; }
+      if (node) {
+        node.x += dx;
+        node.y += dy;
+      }
     });
   }
   function moveGroupContents(groupId, dx, dy) {
     if (!dx && !dy) return;
     groupDescendantIds(groupId).forEach((id) => {
       const node = getNode(id);
-      if (node) { node.x += dx; node.y += dy; }
+      if (node) {
+        node.x += dx;
+        node.y += dy;
+      }
     });
   }
   function layoutGroupContents(group, { updateBounds = true } = {}) {
-    const children = doc.nodes.filter((node) => node.parentGroupId === group.id);
+    const children = doc.nodes.filter(
+      (node) => node.parentGroupId === group.id,
+    );
     if (!children.length) return false;
-    const oldPositions = new Map(children.filter((node) => node.type === "group").map((node) => [node.id, { x: node.x, y: node.y }]));
-    const bounds = layoutNodeSet(children, doc.edges, group.x + 24, group.y + 62);
-    children.filter((node) => node.type === "group").forEach((child) => {
-      const before = oldPositions.get(child.id);
-      moveGroupContents(child.id, child.x - before.x, child.y - before.y);
-    });
+    const oldPositions = new Map(
+      children
+        .filter((node) => node.type === "group")
+        .map((node) => [node.id, { x: node.x, y: node.y }]),
+    );
+    const bounds = layoutNodeSet(
+      children,
+      doc.edges,
+      group.x + 24,
+      group.y + 62,
+    );
+    children
+      .filter((node) => node.type === "group")
+      .forEach((child) => {
+        const before = oldPositions.get(child.id);
+        moveGroupContents(child.id, child.x - before.x, child.y - before.y);
+      });
     if (updateBounds) {
-      group.width = Math.max(260, Number(group.width) || nodeDimensions("group").width, bounds.maxX - group.x + 28);
-      group.height = Math.max(180, Number(group.height) || nodeDimensions("group").height, bounds.maxY - group.y + 30);
+      group.width = Math.max(
+        260,
+        Number(group.width) || nodeDimensions("group").width,
+        bounds.maxX - group.x + 28,
+      );
+      group.height = Math.max(
+        180,
+        Number(group.height) || nodeDimensions("group").height,
+        bounds.maxY - group.y + 30,
+      );
     }
     return true;
   }
   function autoLayoutGroup(groupId = selectedId) {
     const group = getNode(groupId);
     if (group?.type !== "group") return;
-    const children = doc.nodes.filter((node) => node.parentGroupId === group.id);
-    if (!children.length) { showToast(t("layout.groupEmpty")); return; }
+    const children = doc.nodes.filter(
+      (node) => node.parentGroupId === group.id,
+    );
+    if (!children.length) {
+      showToast(t("layout.groupEmpty"));
+      return;
+    }
     pushUndo();
     layoutGroupContents(group);
     group.updatedAt = now();
-    children.forEach((node) => { node.updatedAt = now(); });
+    children.forEach((node) => {
+      node.updatedAt = now();
+    });
     saveSoon();
     render();
     showToast(t("layout.groupDone"));
   }
   function rootContainer(node) {
-    let current = node, seen = new Set();
+    let current = node,
+      seen = new Set();
     while (current?.parentGroupId && !seen.has(current.id)) {
       seen.add(current.id);
       current = getNode(current.parentGroupId);
@@ -2904,23 +4328,48 @@ try {
   function autoLayout() {
     if (!doc.nodes.length) return;
     pushUndo();
-    const groups = doc.nodes.filter((node) => node.type === "group").sort((a, b) => {
-      const depthOf = (node) => { let depth = 0, current = node, seen = new Set(); while (current?.parentGroupId && !seen.has(current.id)) { seen.add(current.id); current = getNode(current.parentGroupId); depth += 1; } return depth; };
-      return depthOf(b) - depthOf(a);
-    });
+    const groups = doc.nodes
+      .filter((node) => node.type === "group")
+      .sort((a, b) => {
+        const depthOf = (node) => {
+          let depth = 0,
+            current = node,
+            seen = new Set();
+          while (current?.parentGroupId && !seen.has(current.id)) {
+            seen.add(current.id);
+            current = getNode(current.parentGroupId);
+            depth += 1;
+          }
+          return depth;
+        };
+        return depthOf(b) - depthOf(a);
+      });
     groups.forEach((group) => layoutGroupContents(group));
     const topLevel = doc.nodes.filter((node) => !node.parentGroupId);
-    const projectedEdges = doc.edges.map((edge) => {
-      const from = rootContainer(getNode(edge.from)), to = rootContainer(getNode(edge.to));
-      return from && to && from.id !== to.id ? { ...edge, from: from.id, to: to.id } : null;
-    }).filter(Boolean);
-    const priorGroupPositions = new Map(topLevel.filter((node) => node.type === "group").map((node) => [node.id, { x: node.x, y: node.y }]));
+    const projectedEdges = doc.edges
+      .map((edge) => {
+        const from = rootContainer(getNode(edge.from)),
+          to = rootContainer(getNode(edge.to));
+        return from && to && from.id !== to.id
+          ? { ...edge, from: from.id, to: to.id }
+          : null;
+      })
+      .filter(Boolean);
+    const priorGroupPositions = new Map(
+      topLevel
+        .filter((node) => node.type === "group")
+        .map((node) => [node.id, { x: node.x, y: node.y }]),
+    );
     layoutNodeSet(topLevel, projectedEdges, 100, 120);
-    topLevel.filter((node) => node.type === "group").forEach((group) => {
-      const before = priorGroupPositions.get(group.id);
-      moveGroupContents(group.id, group.x - before.x, group.y - before.y);
+    topLevel
+      .filter((node) => node.type === "group")
+      .forEach((group) => {
+        const before = priorGroupPositions.get(group.id);
+        moveGroupContents(group.id, group.x - before.x, group.y - before.y);
+      });
+    doc.nodes.forEach((node) => {
+      node.updatedAt = now();
     });
-    doc.nodes.forEach((node) => { node.updatedAt = now(); });
     fitNodesInView(doc.nodes);
     saveSoon();
     render();
@@ -2928,18 +4377,36 @@ try {
   }
 
   function persistPanelPreferences() {
-    try { localStorage.setItem(PANEL_PREFERENCES_KEY, JSON.stringify(panelPreferences)); } catch { /* Keep this session's layout. */ }
+    try {
+      localStorage.setItem(
+        PANEL_PREFERENCES_KEY,
+        JSON.stringify(panelPreferences),
+      );
+    } catch {
+      /* Keep this session's layout. */
+    }
   }
   function applyPanelPreferences() {
     const shell = $(".app-shell");
-    shell.style.setProperty("--sidebar-width", `${panelPreferences.sidebarWidth}px`);
-    shell.style.setProperty("--inspector-width", `${panelPreferences.inspectorWidth}px`);
+    shell.style.setProperty(
+      "--sidebar-width",
+      `${panelPreferences.sidebarWidth}px`,
+    );
+    shell.style.setProperty(
+      "--inspector-width",
+      `${panelPreferences.inspectorWidth}px`,
+    );
     shell.classList.toggle("panels-hidden", panelPreferences.hidden);
-    shell.classList.toggle("inspector-undocked", !panelPreferences.inspectorDocked);
+    shell.classList.toggle(
+      "inspector-undocked",
+      !panelPreferences.inspectorDocked,
+    );
     const inspector = $("#inspector");
     $("#inspector-float-controls").hidden = panelPreferences.inspectorDocked;
     $("#inspector-resize-corner").hidden = panelPreferences.inspectorDocked;
-    $("#inspector-drag-handle").tabIndex = panelPreferences.inspectorDocked ? -1 : 0;
+    $("#inspector-drag-handle").tabIndex = panelPreferences.inspectorDocked
+      ? -1
+      : 0;
     if (panelPreferences.inspectorDocked) {
       inspector.style.removeProperty("width");
       inspector.style.removeProperty("height");
@@ -2954,25 +4421,51 @@ try {
     button.title = t(labelKey);
     $("span", button).textContent = t(labelKey);
     $("#sidebar-resizer").setAttribute("aria-label", t("panels.resizeSidebar"));
-    $("#sidebar-resizer").setAttribute("aria-valuenow", String(Math.round(panelPreferences.sidebarWidth)));
-    $("#inspector-resizer").setAttribute("aria-label", t("panels.resizeInspector"));
-    $("#inspector-resizer").setAttribute("aria-valuenow", String(Math.round(panelPreferences.inspectorWidth)));
-    $("#inspector-drag-handle").setAttribute("aria-label", t("panels.dragInspector"));
+    $("#sidebar-resizer").setAttribute(
+      "aria-valuenow",
+      String(Math.round(panelPreferences.sidebarWidth)),
+    );
+    $("#inspector-resizer").setAttribute(
+      "aria-label",
+      t("panels.resizeInspector"),
+    );
+    $("#inspector-resizer").setAttribute(
+      "aria-valuenow",
+      String(Math.round(panelPreferences.inspectorWidth)),
+    );
+    $("#inspector-drag-handle").setAttribute(
+      "aria-label",
+      t("panels.dragInspector"),
+    );
     $("#inspector-drag-handle").title = t("panels.dragInspector");
-    $("#inspector-resize-corner").setAttribute("aria-label", t("panels.resizeFloatingInspector"));
+    $("#inspector-resize-corner").setAttribute(
+      "aria-label",
+      t("panels.resizeFloatingInspector"),
+    );
     $("#inspector-resize-corner").title = t("panels.resizeFloatingInspector");
-    const dockKey = panelPreferences.inspectorDocked ? "panels.undock" : "panels.dock";
+    const dockKey = panelPreferences.inspectorDocked
+      ? "panels.undock"
+      : "panels.dock";
     $("#inspector-dock-toggle").setAttribute("aria-label", t(dockKey));
     $("#inspector-dock-toggle").title = t(dockKey);
     $("#inspector-dock-toggle span").textContent = t(dockKey);
   }
   function applyReadOnlyControls() {
     document.body.classList.toggle("read-only", storageReadOnly);
-    $("#node-form").querySelectorAll("input, textarea, select").forEach((control) => {
-      if (control.type === "text" || control.tagName === "TEXTAREA") control.readOnly = storageReadOnly;
-      else control.disabled = storageReadOnly;
-    });
-    document.querySelectorAll("#node-form button, [data-add], #undo-button, #redo-button, #connect-button, #snap-toggle, #layout-button, #delete-node, #group-selected-button, #pin-selected-button, #inspector-connect, #context-menu button").forEach((button) => { button.disabled = storageReadOnly; });
+    $("#node-form")
+      .querySelectorAll("input, textarea, select")
+      .forEach((control) => {
+        if (control.type === "text" || control.tagName === "TEXTAREA")
+          control.readOnly = storageReadOnly;
+        else control.disabled = storageReadOnly;
+      });
+    document
+      .querySelectorAll(
+        "#node-form button, [data-add], #undo-button, #redo-button, #connect-button, #snap-toggle, #layout-button, #delete-node, #group-selected-button, #pin-selected-button, #inspector-connect, #context-menu button",
+      )
+      .forEach((button) => {
+        button.disabled = storageReadOnly;
+      });
     updateHistoryButtons();
   }
   let panelResizeDrag = null;
@@ -2982,12 +4475,15 @@ try {
     panelPreferences.inspectorDocked = !panelPreferences.inspectorDocked;
     persistPanelPreferences();
     applyPanelPreferences();
-    const key = panelPreferences.inspectorDocked ? "panels.undock" : "panels.dock";
+    const key = panelPreferences.inspectorDocked
+      ? "panels.undock"
+      : "panels.dock";
     $("#inspector-dock-toggle").setAttribute("aria-label", t(key));
     $("#inspector-dock-toggle span").textContent = t(key);
     $("#inspector-float-dock").setAttribute("aria-label", t(key));
     $("#inspector-float-dock").title = t(key);
-    if (!panelPreferences.inspectorDocked && selectedId) requestAnimationFrame(() => positionFloatingInspector(selectedId));
+    if (!panelPreferences.inspectorDocked && selectedId)
+      requestAnimationFrame(() => positionFloatingInspector(selectedId));
   }
   $("#inspector-dock-toggle").addEventListener("click", toggleInspectorDock);
   $("#inspector-float-dock").addEventListener("click", toggleInspectorDock);
@@ -2999,22 +4495,37 @@ try {
     persistPanelPreferences();
     applyPanelPreferences();
   });
-  $$('[data-panel-resizer]').forEach((handle) => {
+  $$("[data-panel-resizer]").forEach((handle) => {
     handle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       event.preventDefault();
       const panel = handle.dataset.panelResizer;
-      panelResizeDrag = { panel, startX: event.clientX, width: panel === "sidebar" ? panelPreferences.sidebarWidth : panelPreferences.inspectorWidth, pointerId: event.pointerId };
-      try { handle.setPointerCapture(event.pointerId); } catch { panelResizeDrag = null; }
+      panelResizeDrag = {
+        panel,
+        startX: event.clientX,
+        width:
+          panel === "sidebar"
+            ? panelPreferences.sidebarWidth
+            : panelPreferences.inspectorWidth,
+        pointerId: event.pointerId,
+      };
+      try {
+        handle.setPointerCapture(event.pointerId);
+      } catch {
+        panelResizeDrag = null;
+      }
     });
     handle.addEventListener("keydown", (event) => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
       const panel = handle.dataset.panelResizer;
       const direction = event.key === "ArrowRight" ? 1 : -1;
       const delta = panel === "sidebar" ? direction * 20 : -direction * 20;
       const key = panel === "sidebar" ? "sidebarWidth" : "inspectorWidth";
-      panelPreferences[key] = Math.max(210, Math.min(440, panelPreferences[key] + delta));
+      panelPreferences[key] = Math.max(
+        210,
+        Math.min(440, panelPreferences[key] + delta),
+      );
       persistPanelPreferences();
       applyPanelPreferences();
     });
@@ -3024,18 +4535,45 @@ try {
     if (panelPreferences.inspectorDocked || event.button !== 0) return;
     event.preventDefault();
     const rect = $("#inspector").getBoundingClientRect();
-    inspectorWindowDrag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-    try { inspectorDragHandle.setPointerCapture(event.pointerId); } catch { inspectorWindowDrag = null; }
+    inspectorWindowDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    try {
+      inspectorDragHandle.setPointerCapture(event.pointerId);
+    } catch {
+      inspectorWindowDrag = null;
+    }
   });
   inspectorDragHandle.addEventListener("keydown", (event) => {
-    if (panelPreferences.inspectorDocked || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (
+      panelPreferences.inspectorDocked ||
+      !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+    )
+      return;
     event.preventDefault();
     const rect = $("#inspector").getBoundingClientRect();
     const step = event.shiftKey ? 50 : 16;
-    const left = rect.left + (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0);
-    const top = rect.top + (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0);
+    const left =
+      rect.left +
+      (event.key === "ArrowLeft"
+        ? -step
+        : event.key === "ArrowRight"
+          ? step
+          : 0);
+    const top =
+      rect.top +
+      (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0);
     panelPreferences.inspectorFloatUserPositioned = true;
-    applyFloatingInspectorGeometry({ left, top, width: rect.width, height: rect.height }, true);
+    applyFloatingInspectorGeometry(
+      { left, top, width: rect.width, height: rect.height },
+      true,
+    );
   });
   inspectorDragHandle.addEventListener("dblclick", (event) => {
     if (panelPreferences.inspectorDocked || !selectedId) return;
@@ -3050,17 +4588,44 @@ try {
     event.preventDefault();
     event.stopPropagation();
     const rect = $("#inspector").getBoundingClientRect();
-    inspectorWindowResize = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, width: rect.width, height: rect.height, left: rect.left, top: rect.top };
-    try { inspectorResizeHandle.setPointerCapture(event.pointerId); } catch { inspectorWindowResize = null; }
+    inspectorWindowResize = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      width: rect.width,
+      height: rect.height,
+      left: rect.left,
+      top: rect.top,
+    };
+    try {
+      inspectorResizeHandle.setPointerCapture(event.pointerId);
+    } catch {
+      inspectorWindowResize = null;
+    }
   });
   inspectorResizeHandle.addEventListener("keydown", (event) => {
-    if (panelPreferences.inspectorDocked || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (
+      panelPreferences.inspectorDocked ||
+      !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+    )
+      return;
     event.preventDefault();
     const rect = $("#inspector").getBoundingClientRect();
     const step = event.shiftKey ? 50 : 16;
-    const width = rect.width + (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0);
-    const height = rect.height + (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0);
-    applyFloatingInspectorGeometry({ left: rect.left, top: rect.top, width, height }, true);
+    const width =
+      rect.width +
+      (event.key === "ArrowLeft"
+        ? -step
+        : event.key === "ArrowRight"
+          ? step
+          : 0);
+    const height =
+      rect.height +
+      (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0);
+    applyFloatingInspectorGeometry(
+      { left: rect.left, top: rect.top, width, height },
+      true,
+    );
   });
   document.addEventListener("pointermove", (event) => {
     if (panelResizeDrag && event.pointerId === panelResizeDrag.pointerId) {
@@ -3069,24 +4634,41 @@ try {
       const widthDelta = panel === "sidebar" ? delta : -delta;
       const key = panel === "sidebar" ? "sidebarWidth" : "inspectorWidth";
       const maximum = Math.min(440, Math.max(260, window.innerWidth * 0.42));
-      panelPreferences[key] = Math.max(210, Math.min(maximum, panelResizeDrag.width + widthDelta));
+      panelPreferences[key] = Math.max(
+        210,
+        Math.min(maximum, panelResizeDrag.width + widthDelta),
+      );
       applyPanelPreferences();
     }
-    if (inspectorWindowDrag && event.pointerId === inspectorWindowDrag.pointerId) {
+    if (
+      inspectorWindowDrag &&
+      event.pointerId === inspectorWindowDrag.pointerId
+    ) {
       panelPreferences.inspectorFloatUserPositioned = true;
       applyFloatingInspectorGeometry({
-        left: inspectorWindowDrag.left + event.clientX - inspectorWindowDrag.startX,
-        top: inspectorWindowDrag.top + event.clientY - inspectorWindowDrag.startY,
+        left:
+          inspectorWindowDrag.left + event.clientX - inspectorWindowDrag.startX,
+        top:
+          inspectorWindowDrag.top + event.clientY - inspectorWindowDrag.startY,
         width: inspectorWindowDrag.width,
         height: inspectorWindowDrag.height,
       });
     }
-    if (inspectorWindowResize && event.pointerId === inspectorWindowResize.pointerId) {
+    if (
+      inspectorWindowResize &&
+      event.pointerId === inspectorWindowResize.pointerId
+    ) {
       applyFloatingInspectorGeometry({
         left: inspectorWindowResize.left,
         top: inspectorWindowResize.top,
-        width: inspectorWindowResize.width + event.clientX - inspectorWindowResize.startX,
-        height: inspectorWindowResize.height + event.clientY - inspectorWindowResize.startY,
+        width:
+          inspectorWindowResize.width +
+          event.clientX -
+          inspectorWindowResize.startX,
+        height:
+          inspectorWindowResize.height +
+          event.clientY -
+          inspectorWindowResize.startY,
       });
     }
   });
@@ -3095,29 +4677,50 @@ try {
       panelResizeDrag = null;
       persistPanelPreferences();
     }
-    if (inspectorWindowDrag && event.pointerId === inspectorWindowDrag.pointerId) {
+    if (
+      inspectorWindowDrag &&
+      event.pointerId === inspectorWindowDrag.pointerId
+    ) {
       inspectorWindowDrag = null;
       persistPanelPreferences();
     }
-    if (inspectorWindowResize && event.pointerId === inspectorWindowResize.pointerId) {
+    if (
+      inspectorWindowResize &&
+      event.pointerId === inspectorWindowResize.pointerId
+    ) {
       inspectorWindowResize = null;
       persistPanelPreferences();
     }
   });
   document.addEventListener("pointercancel", (event) => {
     if (panelResizeDrag?.pointerId === event.pointerId) panelResizeDrag = null;
-    if (inspectorWindowDrag?.pointerId === event.pointerId) inspectorWindowDrag = null;
-    if (inspectorWindowResize?.pointerId === event.pointerId) inspectorWindowResize = null;
+    if (inspectorWindowDrag?.pointerId === event.pointerId)
+      inspectorWindowDrag = null;
+    if (inspectorWindowResize?.pointerId === event.pointerId)
+      inspectorWindowResize = null;
     persistPanelPreferences();
   });
   window.addEventListener("resize", () => {
     scheduleViewportRender();
     const inspector = $("#inspector");
-    if (panelPreferences.inspectorDocked || !inspector.classList.contains("open")) return;
+    if (
+      panelPreferences.inspectorDocked ||
+      !inspector.classList.contains("open")
+    )
+      return;
     const rect = inspector.getBoundingClientRect();
-    applyFloatingInspectorGeometry({ left: rect.left, top: rect.top, width: rect.width, height: rect.height }, true);
+    applyFloatingInspectorGeometry(
+      {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      },
+      true,
+    );
   });
-  if ("ResizeObserver" in window) new ResizeObserver(scheduleViewportRender).observe(canvas);
+  if ("ResizeObserver" in window)
+    new ResizeObserver(scheduleViewportRender).observe(canvas);
 
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-add]");
@@ -3213,11 +4816,23 @@ try {
     if (target.id?.startsWith("datetime-")) return;
     const node = getNode(selectedId);
     if (!node || !target.matches("input, textarea, select")) return;
-    if (target.id === "shortcut-targets") { $("#shortcut-target-add").disabled = !target.value; return; }
-    const textField = target.matches("#node-title, #node-content, #script-code, #node-url, #media-url, #script-language, #chart-data, #node-shortcut-id, #datetime-value, [data-todo-text], [data-todo-child-text], [data-subtask-text]");
+    if (target.id === "shortcut-targets") {
+      $("#shortcut-target-add").disabled = !target.value;
+      return;
+    }
+    const textField = target.matches(
+      "#node-title, #node-content, #script-code, #node-url, #media-url, #script-language, #chart-data, #node-shortcut-id, #datetime-value, [data-todo-text], [data-todo-child-text], [data-subtask-text]",
+    );
     if (target.id === "media-url" && event.type === "input") return;
     if (event.type === "input" && !textField) return;
-    if (event.type === "change" && textField && target.tagName !== "SELECT" && target.type !== "checkbox" && target.id !== "media-url") return;
+    if (
+      event.type === "change" &&
+      textField &&
+      target.tagName !== "SELECT" &&
+      target.type !== "checkbox" &&
+      target.id !== "media-url"
+    )
+      return;
     rememberInspectorUndo();
     if (target.id === "node-title") {
       node.title = target.value;
@@ -3234,7 +4849,11 @@ try {
       node.mediaUrl = target.value;
       updateNodeCanvasPreview(node);
     } else if (target.id === "media-kind") {
-      node.mediaKind = ["image", "video", "audio", "link", "embed"].includes(target.value) ? target.value : "image";
+      node.mediaKind = ["image", "video", "audio", "link", "embed"].includes(
+        target.value,
+      )
+        ? target.value
+        : "image";
       updateNodeCanvasPreview(node);
     } else if (target.id === "script-language") {
       node.language = target.value;
@@ -3243,39 +4862,78 @@ try {
       updateCodeHighlight();
     } else if (target.id === "node-shortcut-id") {
       const value = target.value.trim();
-      if (!/^[A-Za-z0-9_-]{0,80}$/.test(value) || doc.nodes.some((candidate) => candidate.id !== node.id && value && candidate.shortcutId === value)) return;
+      if (
+        !/^[A-Za-z0-9_-]{0,80}$/.test(value) ||
+        doc.nodes.some(
+          (candidate) =>
+            candidate.id !== node.id && value && candidate.shortcutId === value,
+        )
+      )
+        return;
       node.shortcutId = value;
     } else if (target.id === "chart-type") {
       node.chart ||= { type: "bar", data: [] };
-      node.chart.type = ["pie", "bar", "line"].includes(target.value) ? target.value : "bar";
+      node.chart.type = ["pie", "bar", "line"].includes(target.value)
+        ? target.value
+        : "bar";
     } else if (target.id === "chart-data") {
       const chartData = parseChartData(target.value);
       if (!chartData) return;
       node.chart ||= { type: "bar", data: [] };
       node.chart.data = chartData;
     } else if (target.dataset.todoText) {
-      const item = node.items.find((entry) => entry.id === target.dataset.todoText);
+      const item = node.items.find(
+        (entry) => entry.id === target.dataset.todoText,
+      );
       if (item) item.text = target.value;
     } else if (target.dataset.todoComplete) {
-      const item = node.items.find((entry) => entry.id === target.dataset.todoComplete);
-      if (item) { item.completed = target.checked; (item.children || []).forEach((child) => { child.completed = target.checked; }); }
-      target.closest(".todo-editor-row")?.classList.toggle("completed", target.checked);
-    } else if (target.dataset.todoChildText || target.dataset.todoChildComplete) {
-      const childId = target.dataset.todoChildText || target.dataset.todoChildComplete;
-      const owner = node.items.find((entry) => entry.children?.some((child) => child.id === childId));
+      const item = node.items.find(
+        (entry) => entry.id === target.dataset.todoComplete,
+      );
+      if (item) {
+        item.completed = target.checked;
+        (item.children || []).forEach((child) => {
+          child.completed = target.checked;
+        });
+      }
+      target
+        .closest(".todo-editor-row")
+        ?.classList.toggle("completed", target.checked);
+    } else if (
+      target.dataset.todoChildText ||
+      target.dataset.todoChildComplete
+    ) {
+      const childId =
+        target.dataset.todoChildText || target.dataset.todoChildComplete;
+      const owner = node.items.find((entry) =>
+        entry.children?.some((child) => child.id === childId),
+      );
       const child = owner?.children.find((entry) => entry.id === childId);
       if (child) {
         if (target.dataset.todoChildText) child.text = target.value;
-        else { child.completed = target.checked; owner.completed = owner.children.length > 0 && owner.children.every((entry) => entry.completed); }
+        else {
+          child.completed = target.checked;
+          owner.completed =
+            owner.children.length > 0 &&
+            owner.children.every((entry) => entry.completed);
+        }
       }
-      target.closest(".todo-editor-row")?.classList.toggle("completed", Boolean(child?.completed));
+      target
+        .closest(".todo-editor-row")
+        ?.classList.toggle("completed", Boolean(child?.completed));
     } else if (target.dataset.subtaskText) {
-      const item = node.subtasks.find((entry) => entry.id === target.dataset.subtaskText);
+      const item = node.subtasks.find(
+        (entry) => entry.id === target.dataset.subtaskText,
+      );
       if (item) item.text = target.value;
     } else if (target.dataset.subtaskComplete) {
-      const item = node.subtasks.find((entry) => entry.id === target.dataset.subtaskComplete);
+      const item = node.subtasks.find(
+        (entry) => entry.id === target.dataset.subtaskComplete,
+      );
       if (item) item.completed = target.checked;
-      target.closest(".todo-editor-row")?.classList.toggle("completed", target.checked);
+      target
+        .closest(".todo-editor-row")
+        ?.classList.toggle("completed", target.checked);
     } else if (target.id === "node-done") {
       node.completedAt = target.checked ? node.completedAt || now() : null;
     } else if (target.id === "node-pinned") {
@@ -3285,8 +4943,15 @@ try {
     }
     node.updatedAt = now();
     saveSoon();
-    if (["node-done", "node-pinned", "node-collapsed"].includes(target.id) || target.dataset.todoComplete || target.dataset.todoChildComplete || target.dataset.subtaskComplete) { renderTodoEditor(node); render(); }
-    else updateNodeCanvasPreview(node);
+    if (
+      ["node-done", "node-pinned", "node-collapsed"].includes(target.id) ||
+      target.dataset.todoComplete ||
+      target.dataset.todoChildComplete ||
+      target.dataset.subtaskComplete
+    ) {
+      renderTodoEditor(node);
+      render();
+    } else updateNodeCanvasPreview(node);
   }
   function saveDatetimeControl(event) {
     const target = event.target;
@@ -3296,7 +4961,8 @@ try {
     rememberInspectorUndo();
     if (target.id === "datetime-source") {
       node.datetimeMode = target.value === "custom" ? "custom" : "current";
-      if (node.datetimeMode === "custom" && !$("#datetime-value").value) $("#datetime-value").value = toLocalDateTimeValue(new Date());
+      if (node.datetimeMode === "custom" && !$("#datetime-value").value)
+        $("#datetime-value").value = toLocalDateTimeValue(new Date());
       node.datetimeValue = $("#datetime-value").value;
       $("#datetime-value").disabled = node.datetimeMode !== "custom";
     } else if (target.id === "datetime-value") {
@@ -3306,11 +4972,13 @@ try {
     } else if (target.id === "datetime-time-format") {
       node.timeFormat = target.value === "12" ? "12" : "24";
     } else if (target.id === "datetime-show-date") {
-      if (!target.checked && !$("#datetime-show-time").checked) $("#datetime-show-time").checked = true;
+      if (!target.checked && !$("#datetime-show-time").checked)
+        $("#datetime-show-time").checked = true;
       node.showDate = target.checked;
       node.showTime = $("#datetime-show-time").checked;
     } else if (target.id === "datetime-show-time") {
-      if (!target.checked && !$("#datetime-show-date").checked) $("#datetime-show-date").checked = true;
+      if (!target.checked && !$("#datetime-show-date").checked)
+        $("#datetime-show-date").checked = true;
       node.showTime = target.checked;
       node.showDate = $("#datetime-show-date").checked;
     } else {
@@ -3330,7 +4998,10 @@ try {
     event.preventDefault();
     indentCodeSelection(event.target, event.shiftKey);
   });
-  $("#todo-items-editor").addEventListener("click", (event) => { handleTodoEditorAction(event); handleTodoChildAction(event); });
+  $("#todo-items-editor").addEventListener("click", (event) => {
+    handleTodoEditorAction(event);
+    handleTodoChildAction(event);
+  });
   $("#task-subtasks-editor").addEventListener("click", handleTaskSubtaskAction);
   $("#todo-add-item").addEventListener("click", () => {
     const node = getNode(selectedId);
@@ -3357,56 +5028,102 @@ try {
     $(`[data-subtask-text]`, $("#task-subtasks-editor"))?.focus();
   });
   $("#shortcut-target-add").addEventListener("click", () => {
-    const node = getNode(selectedId); const targetId = $("#shortcut-targets").value;
-    if (node?.type !== "shortcut" || !targetId || targetId === node.id || !getNode(targetId) || (node.shortcutTargets || []).includes(targetId)) return;
+    const node = getNode(selectedId);
+    const targetId = $("#shortcut-targets").value;
+    if (
+      node?.type !== "shortcut" ||
+      !targetId ||
+      targetId === node.id ||
+      !getNode(targetId) ||
+      (node.shortcutTargets || []).includes(targetId)
+    )
+      return;
     pushUndo();
-    node.shortcutTargets ||= []; node.shortcutTargets.push(targetId); node.updatedAt = now();
-    saveSoon(); populateShortcutTargetOptions(node); renderShortcutTargetsEditor(node); updateNodeCanvasPreview(node);
+    node.shortcutTargets ||= [];
+    node.shortcutTargets.push(targetId);
+    node.updatedAt = now();
+    saveSoon();
+    populateShortcutTargetOptions(node);
+    renderShortcutTargetsEditor(node);
+    updateNodeCanvasPreview(node);
   });
   $("#shortcut-target-list").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-remove-shortcut-target]"); const node = getNode(selectedId);
+    const button = event.target.closest("[data-remove-shortcut-target]");
+    const node = getNode(selectedId);
     if (!button || node?.type !== "shortcut") return;
     pushUndo();
-    node.shortcutTargets = (node.shortcutTargets || []).filter((id) => id !== button.dataset.removeShortcutTarget);
-    node.updatedAt = now(); saveSoon();
-    populateShortcutTargetOptions(node); renderShortcutTargetsEditor(node); updateNodeCanvasPreview(node);
+    node.shortcutTargets = (node.shortcutTargets || []).filter(
+      (id) => id !== button.dataset.removeShortcutTarget,
+    );
+    node.updatedAt = now();
+    saveSoon();
+    populateShortcutTargetOptions(node);
+    renderShortcutTargetsEditor(node);
+    updateNodeCanvasPreview(node);
   });
   $("#node-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const node = getNode(selectedId);
     if (!node) return;
-    const referenceUrl = node.type === "reference" ? safeReferenceUrl($("#node-url").value) : node.url || "";
+    const referenceUrl =
+      node.type === "reference"
+        ? safeReferenceUrl($("#node-url").value)
+        : node.url || "";
     if (referenceUrl === null) {
       showToast(t("node.reference.invalidUrl"));
       return;
     }
-    const mediaUrl = node.type === "media" ? safeReferenceUrl($("#media-url").value) : node.mediaUrl || "";
+    const mediaUrl =
+      node.type === "media"
+        ? safeReferenceUrl($("#media-url").value)
+        : node.mediaUrl || "";
     if (mediaUrl === null) {
       showToast(t("media.invalidUrl"));
       return;
     }
     node.title = $("#node-title").value.trim() || "Sem título";
-    node.content = node.type === "script" ? $("#script-code").value : $("#node-content").value;
+    node.content =
+      node.type === "script"
+        ? $("#script-code").value
+        : $("#node-content").value;
     if (node.type !== "script") node.description = node.content;
     node.url = referenceUrl;
     node.mediaUrl = mediaUrl;
-    node.mediaKind = ["image", "video", "audio", "link", "embed"].includes($("#media-kind").value) ? $("#media-kind").value : "image";
+    node.mediaKind = ["image", "video", "audio", "link", "embed"].includes(
+      $("#media-kind").value,
+    )
+      ? $("#media-kind").value
+      : "image";
     if (node.type === "datetime") {
-      node.datetimeMode = $("#datetime-source").value === "custom" ? "custom" : "current";
+      node.datetimeMode =
+        $("#datetime-source").value === "custom" ? "custom" : "current";
       node.datetimeValue = $("#datetime-value").value;
       node.dateFormat = $("#datetime-format").value;
-      node.showDate = $("#datetime-show-date").checked || !$("#datetime-show-time").checked;
-      node.showTime = $("#datetime-show-time").checked || !$("#datetime-show-date").checked;
+      node.showDate =
+        $("#datetime-show-date").checked || !$("#datetime-show-time").checked;
+      node.showTime =
+        $("#datetime-show-time").checked || !$("#datetime-show-date").checked;
       node.timeFormat = $("#datetime-time-format").value === "12" ? "12" : "24";
     }
-    node.contactEntries = readContactEditor().map((entry)=>({...entry,url:safeReferenceUrl(entry.url)||entry.url}));
+    node.contactEntries = readContactEditor().map((entry) => ({
+      ...entry,
+      url: safeReferenceUrl(entry.url) || entry.url,
+    }));
     node.language = $("#script-language").value;
     if (node.type === "script") {
       lastScriptLanguage = node.language;
       persistScriptLanguagePreference(lastScriptLanguage);
     }
     const shortcutId = $("#node-shortcut-id").value.trim();
-    if (!/^[A-Za-z0-9_-]{0,80}$/.test(shortcutId) || doc.nodes.some((candidate) => candidate.id !== node.id && shortcutId && candidate.shortcutId === shortcutId)) {
+    if (
+      !/^[A-Za-z0-9_-]{0,80}$/.test(shortcutId) ||
+      doc.nodes.some(
+        (candidate) =>
+          candidate.id !== node.id &&
+          shortcutId &&
+          candidate.shortcutId === shortcutId,
+      )
+    ) {
       showToast(t("shortcut.idInvalid"));
       return;
     }
@@ -3424,13 +5141,27 @@ try {
   });
   $("#node-color-options").addEventListener("click", (event) => {
     const button = event.target.closest("[data-node-color]");
-    if (!button || !NODE_COLOR_CHOICES.some((item) => item.value === button.dataset.nodeColor)) return;
-    applyNodeStyleToSelection((node) => { node.accentColor = button.dataset.nodeColor; });
+    if (
+      !button ||
+      !NODE_COLOR_CHOICES.some(
+        (item) => item.value === button.dataset.nodeColor,
+      )
+    )
+      return;
+    applyNodeStyleToSelection((node) => {
+      node.accentColor = button.dataset.nodeColor;
+    });
   });
   $("#node-icon-options").addEventListener("click", (event) => {
     const button = event.target.closest("[data-node-icon]");
-    if (!button || !NODE_ICON_CHOICES.some((item) => item.icon === button.dataset.nodeIcon)) return;
-    applyNodeStyleToSelection((node) => { node.icon = button.dataset.nodeIcon; });
+    if (
+      !button ||
+      !NODE_ICON_CHOICES.some((item) => item.icon === button.dataset.nodeIcon)
+    )
+      return;
+    applyNodeStyleToSelection((node) => {
+      node.icon = button.dataset.nodeIcon;
+    });
   });
   $("#workspace-name").addEventListener("input", (event) => {
     doc.meta.workspace = event.target.value || "Meu projeto";
@@ -3444,7 +5175,10 @@ try {
       button.type = "button";
       button.className = "palette-option";
       button.dataset.palette = palette.key;
-      button.setAttribute("aria-pressed", String(themeState.palette === palette.key));
+      button.setAttribute(
+        "aria-pressed",
+        String(themeState.palette === palette.key),
+      );
       button.setAttribute("aria-label", `${palette.name} palette`);
       const swatch = document.createElement("span");
       swatch.className = "palette-swatch";
@@ -3525,10 +5259,20 @@ try {
   }
   $("#snap-toggle").title = `${t("settings.snapDescription")} · Ctrl+U`;
   $("#snap-toggle").addEventListener("click", toggleSnap);
-  $("#about-button").addEventListener("click", () => { $("#about-dialog").showModal(); });
+  $("#about-button").addEventListener("click", () => {
+    $("#about-dialog").showModal();
+  });
   $("#about-close").addEventListener("click", () => $("#about-dialog").close());
   $("#about-done").addEventListener("click", () => $("#about-dialog").close());
-  $(".about-tabs").addEventListener("click", (event) => { const b=event.target.closest("[data-about-tab]"); if (!b) return; $$('[data-about-tab]').forEach((tab) => { const active=tab===b; tab.setAttribute("aria-selected",String(active)); $(`#about-panel-${tab.dataset.aboutTab}`).hidden=!active; }); });
+  $(".about-tabs").addEventListener("click", (event) => {
+    const b = event.target.closest("[data-about-tab]");
+    if (!b) return;
+    $$("[data-about-tab]").forEach((tab) => {
+      const active = tab === b;
+      tab.setAttribute("aria-selected", String(active));
+      $(`#about-panel-${tab.dataset.aboutTab}`).hidden = !active;
+    });
+  });
   $("#settings-button").addEventListener("click", () => {
     themeBeforeSettings = { ...themeState };
     skinPreferencesBeforeSettings = copySkinPreferences(skinPreferences);
@@ -3543,7 +5287,10 @@ try {
     $("#settings-dialog").showModal();
   });
   $("#skin-setting").addEventListener("change", (event) => {
-    previewTheme({ ...themeState, skin: event.target.value }, { refreshPalettes: true });
+    previewTheme(
+      { ...themeState, skin: event.target.value },
+      { refreshPalettes: true },
+    );
   });
   $("#appearance-setting").addEventListener("change", (event) => {
     previewTheme({ ...themeState, mode: event.target.value });
@@ -3588,7 +5335,7 @@ try {
   });
   $("#settings-dialog").addEventListener("cancel", restoreSettingsPreview);
   function activateExportTab(name) {
-    $$('[data-export-tab]').forEach((button) => {
+    $$("[data-export-tab]").forEach((button) => {
       const selected = button.dataset.exportTab === name;
       button.classList.toggle("active", selected);
       button.setAttribute("aria-selected", String(selected));
@@ -3603,11 +5350,19 @@ try {
     const button = event.target.closest("[data-export-tab]");
     if (button) activateExportTab(button.dataset.exportTab);
   });
-  $("#export-close").addEventListener("click", () => $("#export-dialog").close());
+  $("#export-close").addEventListener("click", () =>
+    $("#export-dialog").close(),
+  );
   $("#export-json-button").addEventListener("click", () => saveManualBackup());
-  $("#export-html-button").addEventListener("click", () => downloadProjectLauncher(doc));
-  $("#export-link-button").addEventListener("click", () => copyProjectShareLink(doc));
-  $("#export-markdown-button").addEventListener("click", () => exportMarkdown());
+  $("#export-html-button").addEventListener("click", () =>
+    downloadProjectLauncher(doc),
+  );
+  $("#export-link-button").addEventListener("click", () =>
+    copyProjectShareLink(doc),
+  );
+  $("#export-markdown-button").addEventListener("click", () =>
+    exportMarkdown(),
+  );
   $("#export-image-download").addEventListener("click", () => {
     const dialog = $("#export-dialog");
     const options = {
@@ -3626,23 +5381,50 @@ try {
   );
   $("#import-button").addEventListener("click", () => $("#file-input").click());
   async function parseProjectFile(file) {
-    const isHtml = /\.html?$/i.test(file.name || "") || file.type === "text/html";
+    const isHtml =
+      /\.html?$/i.test(file.name || "") || file.type === "text/html";
     if (!isHtml) {
       const parsed = JSON.parse(await file.text());
       const checked = validateDocument(parsed, { allowOlder: true });
       if (!checked.ok) throw new Error(checked.message);
       return normalizeDocument(parsed);
     }
-    const htmlDocument = new DOMParser().parseFromString(await file.text(), "text/html");
-    const generator = htmlDocument.querySelector('meta[name="generator"]')?.content;
-    const marker = htmlDocument.querySelector('meta[name="projectium-export"]')?.content;
-    const metadataWorkspaceName = htmlDocument.querySelector('meta[name="projectium-workspace"]')?.content;
-    const payloadElement = htmlDocument.querySelector('script#projectium-workspace-data[type="application/json"]');
-    if (generator !== "Projectium" || marker !== "projectium-workspace-v1" || !payloadElement) throw new Error(t("import.invalidProjectHtml"));
+    const htmlDocument = new DOMParser().parseFromString(
+      await file.text(),
+      "text/html",
+    );
+    const generator = htmlDocument.querySelector(
+      'meta[name="generator"]',
+    )?.content;
+    const marker = htmlDocument.querySelector(
+      'meta[name="projectium-export"]',
+    )?.content;
+    const metadataWorkspaceName = htmlDocument.querySelector(
+      'meta[name="projectium-workspace"]',
+    )?.content;
+    const payloadElement = htmlDocument.querySelector(
+      'script#projectium-workspace-data[type="application/json"]',
+    );
+    if (
+      generator !== "Projectium" ||
+      marker !== "projectium-workspace-v1" ||
+      !payloadElement
+    )
+      throw new Error(t("import.invalidProjectHtml"));
     let payload;
-    try { payload = JSON.parse(payloadElement.textContent || ""); }
-    catch { throw new Error(t("import.invalidProjectHtml")); }
-    if (payload?.format !== "projectium-html-export" || payload.version !== 1 || typeof payload.workspaceName !== "string" || !payload.workspaceName.trim() || payload.project?.meta?.workspace !== payload.workspaceName || metadataWorkspaceName !== payload.workspaceName) {
+    try {
+      payload = JSON.parse(payloadElement.textContent || "");
+    } catch {
+      throw new Error(t("import.invalidProjectHtml"));
+    }
+    if (
+      payload?.format !== "projectium-html-export" ||
+      payload.version !== 1 ||
+      typeof payload.workspaceName !== "string" ||
+      !payload.workspaceName.trim() ||
+      payload.project?.meta?.workspace !== payload.workspaceName ||
+      metadataWorkspaceName !== payload.workspaceName
+    ) {
       throw new Error(t("import.invalidProjectHtml"));
     }
     const checked = validateDocument(payload.project, { allowOlder: true });
@@ -3652,7 +5434,11 @@ try {
   $("#file-input").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     if (!file) return;
-    if (storageReadOnly) { showToast(t("storage.readOnly")); event.target.value = ""; return; }
+    if (storageReadOnly) {
+      showToast(t("storage.readOnly"));
+      event.target.value = "";
+      return;
+    }
     try {
       const imported = await parseProjectFile(file);
       exportDocument("projectium-before-import");
@@ -3682,66 +5468,139 @@ try {
     const records = await WorkspaceStorage.list();
     select.replaceChildren();
     records.forEach((record) => {
-      const option = document.createElement("option"); option.value = record.id;
-      const saved = record.updatedAt ? new Date(record.updatedAt).toLocaleString() : "";
+      const option = document.createElement("option");
+      option.value = record.id;
+      const saved = record.updatedAt
+        ? new Date(record.updatedAt).toLocaleString()
+        : "";
       option.textContent = `${record.name} · rev ${record.revision} · ${saved}${record.fileHandleId ? " · linked file" : " · browser"}`;
       select.appendChild(option);
     });
-    if (!records.length) { const option = document.createElement("option"); option.value = activeWorkspaceId; option.textContent = doc.meta.workspace || "Meu projeto"; select.appendChild(option); }
+    if (!records.length) {
+      const option = document.createElement("option");
+      option.value = activeWorkspaceId;
+      option.textContent = doc.meta.workspace || "Meu projeto";
+      select.appendChild(option);
+    }
     return records;
   }
-  function riskAcknowledged() { try { return localStorage.getItem("projectium:storage-risk-ack:v1") === "true"; } catch { return false; } }
+  function riskAcknowledged() {
+    try {
+      return localStorage.getItem("projectium:storage-risk-ack:v1") === "true";
+    } catch {
+      return false;
+    }
+  }
   function acceptStorageRisk() {
     if (riskAcknowledged()) return true;
-    if (!$("#storage-risk-ack").checked) { $("#storage-risk-ack").focus(); showToast(t("storage.ackRequired")); return false; }
-    try { localStorage.setItem("projectium:storage-risk-ack:v1", "true"); } catch { /* session still proceeds */ }
+    if (!$("#storage-risk-ack").checked) {
+      $("#storage-risk-ack").focus();
+      showToast(t("storage.ackRequired"));
+      return false;
+    }
+    try {
+      localStorage.setItem("projectium:storage-risk-ack:v1", "true");
+    } catch {
+      /* session still proceeds */
+    }
     return true;
   }
   async function activateWorkspace(id) {
     const forceMemory = storageBootstrap?.storage === "memory";
     await WorkspaceStorage.close();
-    storageBootstrap = await WorkspaceStorage.init({ workspaceId: id, debounceMs: AUTOSAVE_MS, forceMemory });
-    activeWorkspaceId = id; activeWorkspaceRecord = storageBootstrap.workspace;
+    storageBootstrap = await WorkspaceStorage.init({
+      workspaceId: id,
+      debounceMs: AUTOSAVE_MS,
+      forceMemory,
+    });
+    activeWorkspaceId = id;
+    activeWorkspaceRecord = storageBootstrap.workspace;
     storageReadOnly = Boolean(storageBootstrap.readOnly);
     document.body.classList.toggle("read-only", storageReadOnly);
     if (storageReadOnly) showToast(t("storage.readOnly"));
-    if (activeWorkspaceRecord?.doc) doc = normalizeDocument(activeWorkspaceRecord.doc);
+    if (activeWorkspaceRecord?.doc)
+      doc = normalizeDocument(activeWorkspaceRecord.doc);
     workspaceSelected = true;
-    setSelection([]); updateHistoryButtons(); applyPanelPreferences();
+    setSelection([]);
+    updateHistoryButtons();
+    applyPanelPreferences();
     $("#workspace-name").value = doc.meta.workspace || "Meu projeto";
     $("#workspace-dialog").close();
     $("#storage-recovery-banner").hidden = true;
     render();
-    if (location.hash && !location.hash.startsWith("#project=")) openNodeByReference(location.hash);
-    await updateStorageStatus(); await inspectLinkedFile();
+    if (location.hash && !location.hash.startsWith("#project="))
+      openNodeByReference(location.hash);
+    await updateStorageStatus();
+    await inspectLinkedFile();
   }
   async function inspectLinkedFile() {
     if (!storageBootstrap || !activeWorkspaceRecord?.fileHandleId) return;
-    fileConflictStatus = await WorkspaceStorage.getLinkedFileStatus(activeWorkspaceId);
-    $("#storage-recovery-banner").hidden = fileConflictStatus.state === "current";
-    if (fileConflictStatus.state === "conflict") $("#workspace-conflict-dialog").showModal();
+    fileConflictStatus =
+      await WorkspaceStorage.getLinkedFileStatus(activeWorkspaceId);
+    $("#storage-recovery-banner").hidden =
+      fileConflictStatus.state === "current";
+    if (fileConflictStatus.state === "conflict")
+      $("#workspace-conflict-dialog").showModal();
   }
   async function startNewWorkspace(withFile = false) {
     if (!acceptStorageRisk()) return;
-    const fresh = initialDocument(); fresh.meta.workspace = "Meu project";
+    const fresh = initialDocument();
+    fresh.meta.workspace = "Meu project";
     const created = await WorkspaceStorage.saveAs(fresh, fresh.meta.workspace);
     await activateWorkspace(created.id);
     if (withFile) {
-      if (typeof window.showSaveFilePicker !== "function") { showToast(t("storage.filePickerUnavailable")); return; }
+      if (typeof window.showSaveFilePicker !== "function") {
+        showToast(t("storage.filePickerUnavailable"));
+        return;
+      }
       try {
-        const handle = await window.showSaveFilePicker({ suggestedName: "projectium-workspace.json", types: [{ description: "Projectium JSON", accept: { "application/json": [".json"] } }] });
-        const result = await WorkspaceStorage.linkFileHandle(activeWorkspaceId, handle);
-        if (!result.linked) throw new Error(result.reason || "Could not persist the file handle.");
-        await saveNow(); await inspectLinkedFile();
-      } catch (error) { if (error.name !== "AbortError") showToast(error.message); }
+        const handle = await window.showSaveFilePicker({
+          suggestedName: "projectium-workspace.json",
+          types: [
+            {
+              description: "Projectium JSON",
+              accept: { "application/json": [".json"] },
+            },
+          ],
+        });
+        const result = await WorkspaceStorage.linkFileHandle(
+          activeWorkspaceId,
+          handle,
+        );
+        if (!result.linked)
+          throw new Error(
+            result.reason || "Could not persist the file handle.",
+          );
+        await saveNow();
+        await inspectLinkedFile();
+      } catch (error) {
+        if (error.name !== "AbortError") showToast(error.message);
+      }
     }
   }
   function downloadProjectLauncher(projectData) {
-    const workspaceName = String(projectData.meta?.workspace || "Projectium workspace");
-    const payload = { format: "projectium-html-export", version: 1, workspaceName, project: projectData };
+    const workspaceName = String(
+      projectData.meta?.workspace || "Projectium workspace",
+    );
+    const payload = {
+      format: "projectium-html-export",
+      version: 1,
+      workspaceName,
+      project: projectData,
+    };
     const payloadJson = JSON.stringify(payload);
     const safeJson = payloadJson.replace(/</g, "\\u003c");
-    const escapedTitle = workspaceName.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+    const escapedTitle = workspaceName.replace(
+      /[&<>"']/g,
+      (character) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[character],
+    );
     const fileName = `${workspaceName.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "Projectium"}.html`;
     const html = `<!doctype html>
 <html lang="en">
@@ -3788,109 +5647,273 @@ try {
   }
   async function copyProjectShareLink(projectData) {
     const data = JSON.stringify(projectData);
-    const bytes = btoa(unescape(encodeURIComponent(data))).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+    const bytes = btoa(unescape(encodeURIComponent(data)))
+      .replaceAll("=", "")
+      .replaceAll("+", "-")
+      .replaceAll("/", "_");
     const url = `${PROJECTIUM_BASE_URL}#project=${bytes}`;
-    if (url.length > MAX_SHARE_URL_LENGTH) { showToast(t("export.launcherTooLarge")); return; }
+    if (url.length > MAX_SHARE_URL_LENGTH) {
+      showToast(t("export.launcherTooLarge"));
+      return;
+    }
     try {
       await navigator.clipboard.writeText(url);
     } catch {
       const input = document.createElement("textarea");
-      input.value = url; input.style.position = "fixed"; input.style.opacity = "0";
-      document.body.appendChild(input); input.select();
-      const copied = document.execCommand("copy"); input.remove();
-      if (!copied) { showToast(t("export.linkCopyFailed")); return; }
+      input.value = url;
+      input.style.position = "fixed";
+      input.style.opacity = "0";
+      document.body.appendChild(input);
+      input.select();
+      const copied = document.execCommand("copy");
+      input.remove();
+      if (!copied) {
+        showToast(t("export.linkCopyFailed"));
+        return;
+      }
     }
     showToast(t("export.linkCopied"));
   }
   async function saveManualBackup() {
     try {
       await saveNow();
-      const backup = await WorkspaceStorage.manualExport(activeWorkspaceId, { download: true });
-      lastManualBackupAt = backup.exportedAt; await updateStorageStatus();
+      const backup = await WorkspaceStorage.manualExport(activeWorkspaceId, {
+        download: true,
+      });
+      lastManualBackupAt = backup.exportedAt;
+      await updateStorageStatus();
       showToast(t("storage.backupDownloaded"));
-    } catch (error) { showToast(error.message); }
+    } catch (error) {
+      showToast(error.message);
+    }
   }
   async function renderSnapshots() {
-    const list = $("#snapshot-list"); if (!list) return;
+    const list = $("#snapshot-list");
+    if (!list) return;
     list.replaceChildren();
     const snapshots = await WorkspaceStorage.listSnapshots(activeWorkspaceId);
-    if (!snapshots.length) { list.textContent = t("storage.noSnapshots"); return; }
+    if (!snapshots.length) {
+      list.textContent = t("storage.noSnapshots");
+      return;
+    }
     snapshots.forEach((snapshot) => {
-      const row = document.createElement("div"); row.className = "snapshot-row"; row.setAttribute("role", "listitem");
-      const label = document.createElement("span"); label.textContent = `Revision ${snapshot.revision} · ${new Date(snapshot.createdAt).toLocaleString()}`;
-      const restoreButton = document.createElement("button"); restoreButton.type = "button"; restoreButton.className = "button ghost"; restoreButton.textContent = t("storage.restoreSnapshot"); restoreButton.dataset.restoreSnapshot = snapshot.id;
-      row.append(label, restoreButton); list.appendChild(row);
+      const row = document.createElement("div");
+      row.className = "snapshot-row";
+      row.setAttribute("role", "listitem");
+      const label = document.createElement("span");
+      label.textContent = `Revision ${snapshot.revision} · ${new Date(snapshot.createdAt).toLocaleString()}`;
+      const restoreButton = document.createElement("button");
+      restoreButton.type = "button";
+      restoreButton.className = "button ghost";
+      restoreButton.textContent = t("storage.restoreSnapshot");
+      restoreButton.dataset.restoreSnapshot = snapshot.id;
+      row.append(label, restoreButton);
+      list.appendChild(row);
     });
   }
   $("#workspace-picker-button").addEventListener("click", async () => {
     await refreshWorkspaceChoices();
-    if (!riskAcknowledged()) { $("#storage-risk-copy").hidden = false; $("#storage-risk-ack-row").hidden = false; }
-    else { $("#storage-risk-copy").hidden = true; $("#storage-risk-ack-row").hidden = true; }
+    if (!riskAcknowledged()) {
+      $("#storage-risk-copy").hidden = false;
+      $("#storage-risk-ack-row").hidden = false;
+    } else {
+      $("#storage-risk-copy").hidden = true;
+      $("#storage-risk-ack-row").hidden = true;
+    }
     $("#workspace-dialog").showModal();
   });
   $("#workspace-dialog-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (event.submitter?.value === "cancel") { $("#workspace-dialog").close(); workspaceSelected = true; return; }
+    if (event.submitter?.value === "cancel") {
+      $("#workspace-dialog").close();
+      workspaceSelected = true;
+      return;
+    }
     if (!acceptStorageRisk()) return;
     const selected = $("#workspace-select").value || activeWorkspaceId;
     await activateWorkspace(selected);
   });
-  $("#workspace-new-browser").addEventListener("click", () => startNewWorkspace(false));
-  $("#workspace-new-file").addEventListener("click", () => startNewWorkspace(true));
-  $("#workspace-open-json").addEventListener("click", () => { if (acceptStorageRisk()) { workspaceFileMode = "open"; $("#workspace-file-input").click(); } });
-  $("#workspace-import-merge").addEventListener("click", () => { if (acceptStorageRisk()) { workspaceFileMode = "merge"; $("#workspace-file-input").click(); } });
+  $("#workspace-new-browser").addEventListener("click", () =>
+    startNewWorkspace(false),
+  );
+  $("#workspace-new-file").addEventListener("click", () =>
+    startNewWorkspace(true),
+  );
+  $("#workspace-open-json").addEventListener("click", () => {
+    if (acceptStorageRisk()) {
+      workspaceFileMode = "open";
+      $("#workspace-file-input").click();
+    }
+  });
+  $("#workspace-import-merge").addEventListener("click", () => {
+    if (acceptStorageRisk()) {
+      workspaceFileMode = "merge";
+      $("#workspace-file-input").click();
+    }
+  });
   $("#workspace-file-input").addEventListener("change", async (event) => {
-    const file = event.target.files?.[0]; if (!file) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
     try {
       const imported = await parseProjectFile(file);
-      if (workspaceFileMode === "open") { const record = await WorkspaceStorage.saveAs(imported, imported.meta.workspace || file.name); await activateWorkspace(record.id); }
-      else { const report = mergeDocument(imported); if (report.nodes || report.edges) { saveSoon(); render(); } showToast(t("import.mergeReport").replace("{nodes}", report.nodes).replace("{edges}", report.edges).replace("{skipped}", report.skipped)); }
-    } catch (error) { showToast(`${t("import.rejected")}: ${error.message}`); }
+      if (workspaceFileMode === "open") {
+        const record = await WorkspaceStorage.saveAs(
+          imported,
+          imported.meta.workspace || file.name,
+        );
+        await activateWorkspace(record.id);
+      } else {
+        const report = mergeDocument(imported);
+        if (report.nodes || report.edges) {
+          saveSoon();
+          render();
+        }
+        showToast(
+          t("import.mergeReport")
+            .replace("{nodes}", report.nodes)
+            .replace("{edges}", report.edges)
+            .replace("{skipped}", report.skipped),
+        );
+      }
+    } catch (error) {
+      showToast(`${t("import.rejected")}: ${error.message}`);
+    }
     event.target.value = "";
   });
   $("#save-to-disk-button").addEventListener("click", saveManualBackup);
-  $("#durable-status").addEventListener("click", async () => { await renderSnapshots(); $("#durable-status-dialog").showModal(); });
+  $("#durable-status").addEventListener("click", async () => {
+    await renderSnapshots();
+    $("#durable-status-dialog").showModal();
+  });
   $("#snapshot-list").addEventListener("click", async (event) => {
-    const button = event.target.closest("[data-restore-snapshot]"); if (!button) return;
+    const button = event.target.closest("[data-restore-snapshot]");
+    if (!button) return;
     if (!window.confirm(t("storage.confirmRestore"))) return;
-    try { const record = await WorkspaceStorage.restore(activeWorkspaceId, button.dataset.restoreSnapshot); activeWorkspaceRecord = record; doc = normalizeDocument(record.doc); render(); await updateStorageStatus(); await renderSnapshots(); showToast(t("storage.restored")); }
-    catch (error) { showToast(error.message); }
+    try {
+      const record = await WorkspaceStorage.restore(
+        activeWorkspaceId,
+        button.dataset.restoreSnapshot,
+      );
+      activeWorkspaceRecord = record;
+      doc = normalizeDocument(record.doc);
+      render();
+      await updateStorageStatus();
+      await renderSnapshots();
+      showToast(t("storage.restored"));
+    } catch (error) {
+      showToast(error.message);
+    }
   });
   $("#storage-reconnect-button").addEventListener("click", async () => {
-    const result = await WorkspaceStorage.reconnectFileHandle(activeWorkspaceId, { requestPermission: true });
-    if (result.connected) { $("#storage-recovery-banner").hidden = true; await saveNow(); await inspectLinkedFile(); }
-    else showToast(t("storage.reconnectFailed"));
+    const result = await WorkspaceStorage.reconnectFileHandle(
+      activeWorkspaceId,
+      { requestPermission: true },
+    );
+    if (result.connected) {
+      $("#storage-recovery-banner").hidden = true;
+      await saveNow();
+      await inspectLinkedFile();
+    } else showToast(t("storage.reconnectFailed"));
   });
   $("#storage-save-as-button").addEventListener("click", async () => {
-    if (typeof window.showSaveFilePicker !== "function") return saveManualBackup();
-    try { const handle = await window.showSaveFilePicker({ suggestedName: "projectium-workspace.json", types: [{ description: "Projectium JSON", accept: { "application/json": [".json"] } }] });
-      const result = await WorkspaceStorage.linkFileHandle(activeWorkspaceId, handle); if (!result.linked) throw new Error(result.reason);
-      $("#storage-recovery-banner").hidden = true; await saveNow(); await inspectLinkedFile();
-    } catch (error) { if (error.name !== "AbortError") showToast(error.message); }
+    if (typeof window.showSaveFilePicker !== "function")
+      return saveManualBackup();
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: "projectium-workspace.json",
+        types: [
+          {
+            description: "Projectium JSON",
+            accept: { "application/json": [".json"] },
+          },
+        ],
+      });
+      const result = await WorkspaceStorage.linkFileHandle(
+        activeWorkspaceId,
+        handle,
+      );
+      if (!result.linked) throw new Error(result.reason);
+      $("#storage-recovery-banner").hidden = true;
+      await saveNow();
+      await inspectLinkedFile();
+    } catch (error) {
+      if (error.name !== "AbortError") showToast(error.message);
+    }
   });
-  $("#storage-conflict-button").addEventListener("click", () => $("#workspace-conflict-dialog").showModal());
+  $("#storage-conflict-button").addEventListener("click", () =>
+    $("#workspace-conflict-dialog").showModal(),
+  );
   async function resolveFileConflict(choice) {
     try {
-      const record = await WorkspaceStorage.resolveLinkedFileConflict(activeWorkspaceId, choice);
+      const record = await WorkspaceStorage.resolveLinkedFileConflict(
+        activeWorkspaceId,
+        choice,
+      );
       if (choice === "file") doc = normalizeDocument(record.doc);
-      activeWorkspaceRecord = record; $("#workspace-conflict-dialog").close(); await saveNow(); render(); await inspectLinkedFile();
-    } catch (error) { showToast(error.message); }
+      activeWorkspaceRecord = record;
+      $("#workspace-conflict-dialog").close();
+      await saveNow();
+      render();
+      await inspectLinkedFile();
+    } catch (error) {
+      showToast(error.message);
+    }
   }
-  $("#conflict-file").addEventListener("click", () => resolveFileConflict("file"));
-  $("#conflict-browser").addEventListener("click", () => resolveFileConflict("browser"));
-  $("#conflict-copy").addEventListener("click", async () => { const record = await WorkspaceStorage.saveAs(doc, `${doc.meta.workspace || "Workspace"} copy`); await activateWorkspace(record.id); $("#workspace-conflict-dialog").close(); });
-  $("#conflict-cancel").addEventListener("click", () => $("#workspace-conflict-dialog").close());
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void WorkspaceStorage.flush().catch(() => {}); });
-  window.addEventListener("pagehide", () => { void WorkspaceStorage.flush().catch(() => {}); });
+  $("#conflict-file").addEventListener("click", () =>
+    resolveFileConflict("file"),
+  );
+  $("#conflict-browser").addEventListener("click", () =>
+    resolveFileConflict("browser"),
+  );
+  $("#conflict-copy").addEventListener("click", async () => {
+    const record = await WorkspaceStorage.saveAs(
+      doc,
+      `${doc.meta.workspace || "Workspace"} copy`,
+    );
+    await activateWorkspace(record.id);
+    $("#workspace-conflict-dialog").close();
+  });
+  $("#conflict-cancel").addEventListener("click", () =>
+    $("#workspace-conflict-dialog").close(),
+  );
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden")
+      void WorkspaceStorage.flush().catch(() => {});
+  });
+  window.addEventListener("pagehide", () => {
+    void WorkspaceStorage.flush().catch(() => {});
+  });
   async function consumeProjectDeepLink() {
-    const match=location.hash.match(/^#project=([A-Za-z0-9_-]+)$/); if(!match)return false;
+    const match = location.hash.match(/^#project=([A-Za-z0-9_-]+)$/);
+    if (!match) return false;
     try {
-      if (match[1].length > MAX_SHARE_URL_LENGTH) throw new Error(t("export.launcherTooLarge"));
-      let encoded=match[1].replace(/-/g,"+").replace(/_/g,"/"); encoded += "=".repeat((4-encoded.length%4)%4); const raw=decodeURIComponent(escape(atob(encoded))); const parsed=JSON.parse(raw); const check=validateDocument(parsed,{allowOlder:true}); if(!check.ok) throw new Error(check.message);
-      const imported=normalizeDocument(parsed); const record=await WorkspaceStorage.saveAs(imported,imported.meta.workspace||"Projectium shared project"); history.replaceState(null,"",location.pathname+location.search); await activateWorkspace(record.id); showToast(t("import.deepLinkLoaded")); return true;
-    } catch(error) { history.replaceState(null,"",location.pathname+location.search); showToast(`${t("import.rejected")}: ${error.message}`); return false; }
+      if (match[1].length > MAX_SHARE_URL_LENGTH)
+        throw new Error(t("export.launcherTooLarge"));
+      let encoded = match[1].replace(/-/g, "+").replace(/_/g, "/");
+      encoded += "=".repeat((4 - (encoded.length % 4)) % 4);
+      const raw = decodeURIComponent(escape(atob(encoded)));
+      const parsed = JSON.parse(raw);
+      const check = validateDocument(parsed, { allowOlder: true });
+      if (!check.ok) throw new Error(check.message);
+      const imported = normalizeDocument(parsed);
+      const record = await WorkspaceStorage.saveAs(
+        imported,
+        imported.meta.workspace || "Projectium shared project",
+      );
+      history.replaceState(null, "", location.pathname + location.search);
+      await activateWorkspace(record.id);
+      showToast(t("import.deepLinkLoaded"));
+      return true;
+    } catch (error) {
+      history.replaceState(null, "", location.pathname + location.search);
+      showToast(`${t("import.rejected")}: ${error.message}`);
+      return false;
+    }
   }
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register(new URL("../../service-worker.js", import.meta.url)).catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
+    navigator.serviceWorker
+      .register(new URL("../../service-worker.js", import.meta.url))
+      .catch(() => {});
   $("#edge-form").addEventListener("submit", (event) => {
     if (event.submitter && event.submitter.value !== "default") return;
     event.preventDefault();
@@ -3906,37 +5929,95 @@ try {
     if (connectMode) cancelConnect(false);
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && connectMode && !$("#edge-dialog").open) cancelConnect();
+    if (event.key === "Escape" && connectMode && !$("#edge-dialog").open)
+      cancelConnect();
   });
   function addNodeFromCommandPalette(type) {
     const size = nodeDimensions(type);
-    addNode(type, commandPaletteWorldPosition
-      ? { x: commandPaletteWorldPosition.x - size.width / 2, y: commandPaletteWorldPosition.y - size.height / 2 }
-      : null);
+    addNode(
+      type,
+      commandPaletteWorldPosition
+        ? {
+            x: commandPaletteWorldPosition.x - size.width / 2,
+            y: commandPaletteWorldPosition.y - size.height / 2,
+          }
+        : null,
+    );
   }
   const commandItems = [
-    { label: "Adicionar task", hint: "node", run: () => addNodeFromCommandPalette("task") },
-    { label: "Adicionar note", hint: "node", run: () => addNodeFromCommandPalette("note") },
-    { label: "Adicionar group", hint: "node", run: () => addNodeFromCommandPalette("group") },
-    { label: "Adicionar referência", hint: "node link url", run: () => addNodeFromCommandPalette("reference") },
-    { label: "Adicionar script", hint: "node code", run: () => addNodeFromCommandPalette("script") },
-    { label: "Adicionar atalho", labelKey: "menu.addShortcut", hint: "node shortcut anchor", run: () => addNodeFromCommandPalette("shortcut") },
-    { label: "Add Todo List", labelKey: "menu.addTodo", hint: "node todo checklist list", run: () => addNodeFromCommandPalette("todo") },
-    { label: "Add Chart", labelKey: "menu.addChart", hint: "node chart pie bar line", run: () => addNodeFromCommandPalette("chart") },
-    { label: "Add Contacts", labelKey: "menu.addContacts", hint: "node contacts links social", run: () => addNodeFromCommandPalette("contacts") },
-    { label: "Add Datetime", labelKey: "menu.addDatetime", hint: "node date time clock", run: () => addNodeFromCommandPalette("datetime") },
+    {
+      label: "Adicionar task",
+      hint: "node",
+      run: () => addNodeFromCommandPalette("task"),
+    },
+    {
+      label: "Adicionar note",
+      hint: "node",
+      run: () => addNodeFromCommandPalette("note"),
+    },
+    {
+      label: "Adicionar group",
+      hint: "node",
+      run: () => addNodeFromCommandPalette("group"),
+    },
+    {
+      label: "Adicionar referência",
+      hint: "node link url",
+      run: () => addNodeFromCommandPalette("reference"),
+    },
+    {
+      label: "Adicionar script",
+      hint: "node code",
+      run: () => addNodeFromCommandPalette("script"),
+    },
+    {
+      label: "Adicionar atalho",
+      labelKey: "menu.addShortcut",
+      hint: "node shortcut anchor",
+      run: () => addNodeFromCommandPalette("shortcut"),
+    },
+    {
+      label: "Add Todo List",
+      labelKey: "menu.addTodo",
+      hint: "node todo checklist list",
+      run: () => addNodeFromCommandPalette("todo"),
+    },
+    {
+      label: "Add Chart",
+      labelKey: "menu.addChart",
+      hint: "node chart pie bar line",
+      run: () => addNodeFromCommandPalette("chart"),
+    },
+    {
+      label: "Add Contacts",
+      labelKey: "menu.addContacts",
+      hint: "node contacts links social",
+      run: () => addNodeFromCommandPalette("contacts"),
+    },
+    {
+      label: "Add Datetime",
+      labelKey: "menu.addDatetime",
+      hint: "node date time clock",
+      run: () => addNodeFromCommandPalette("datetime"),
+    },
     { label: "Iniciar conexão", hint: "canvas", run: startConnect },
     { label: "Auto-layout", hint: "canvas", run: autoLayout },
     { label: "Centralizar seleção", hint: "canvas", run: () => centerOn() },
   ];
   let activeCommandIndex = 0;
-  const commandLabel = (item) => item.labelKey ? t(item.labelKey) : item.label;
+  const commandLabel = (item) =>
+    item.labelKey ? t(item.labelKey) : item.label;
   function openCommandPalette() {
     const dialog = $("#command-palette");
     const rect = canvas.getBoundingClientRect();
-    const point = lastCanvasPointer && lastCanvasPointer.x >= rect.left && lastCanvasPointer.x <= rect.right && lastCanvasPointer.y >= rect.top && lastCanvasPointer.y <= rect.bottom
-      ? lastCanvasPointer
-      : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    const point =
+      lastCanvasPointer &&
+      lastCanvasPointer.x >= rect.left &&
+      lastCanvasPointer.x <= rect.right &&
+      lastCanvasPointer.y >= rect.top &&
+      lastCanvasPointer.y <= rect.bottom
+        ? lastCanvasPointer
+        : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     commandPaletteWorldPosition = worldPositionFromClient(point);
     dialog.showModal();
     $("#command-search").value = "";
@@ -3948,7 +6029,8 @@ try {
     const query = $("#command-search").value.trim().toLowerCase();
     const matches = commandItems.filter(
       (item) =>
-        commandLabel(item).toLowerCase().includes(query) || item.hint.includes(query),
+        commandLabel(item).toLowerCase().includes(query) ||
+        item.hint.includes(query),
     );
     activeCommandIndex = Math.min(
       activeCommandIndex,
@@ -4020,7 +6102,11 @@ try {
   canvas.addEventListener("contextmenu", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    openContextMenu(event.clientX, event.clientY, event.target.closest(".node"));
+    openContextMenu(
+      event.clientX,
+      event.clientY,
+      event.target.closest(".node"),
+    );
   });
   canvas.addEventListener("keydown", (event) => {
     if (
@@ -4035,8 +6121,12 @@ try {
       : null;
     const nodeRect = nodeElement?.getBoundingClientRect();
     openContextMenu(
-      nodeRect ? nodeRect.left + nodeRect.width / 2 : rect.left + rect.width / 2,
-      nodeRect ? nodeRect.top + Math.min(nodeRect.height / 2, 80) : rect.top + rect.height / 2,
+      nodeRect
+        ? nodeRect.left + nodeRect.width / 2
+        : rect.left + rect.width / 2,
+      nodeRect
+        ? nodeRect.top + Math.min(nodeRect.height / 2, 80)
+        : rect.top + rect.height / 2,
       nodeElement,
     );
   });
@@ -4046,7 +6136,8 @@ try {
     const current = items.indexOf(document.activeElement);
     let next = current;
     if (event.key === "ArrowDown") next = (current + 1) % items.length;
-    else if (event.key === "ArrowUp") next = (current - 1 + items.length) % items.length;
+    else if (event.key === "ArrowUp")
+      next = (current - 1 + items.length) % items.length;
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = items.length - 1;
     else if (event.key === "Escape") {
@@ -4081,17 +6172,27 @@ try {
     }
     if ((action === "color" || action === "icon") && node) {
       $("#inspector").classList.add("open");
-      $(action === "color" ? "#node-color-options" : "#node-icon-options")
-        .scrollIntoView({ block: "nearest", behavior: "smooth" });
+      $(
+        action === "color" ? "#node-color-options" : "#node-icon-options",
+      ).scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
     if (action === "pin") toggleSelectedPin();
     if (action === "front") bringSelected(true);
     if (action === "back") bringSelected(false);
     if (action === "group") groupSelected();
-    if (action === "ungroup" && selectedNodes().some((item) => item.type === "group")) {
+    if (
+      action === "ungroup" &&
+      selectedNodes().some((item) => item.type === "group")
+    ) {
       pushUndo();
-      const groupIds = new Set(selectedNodes().filter((item) => item.type === "group").map((item) => item.id));
-      doc.nodes.forEach((item) => { if (groupIds.has(item.parentGroupId)) item.parentGroupId = null; });
+      const groupIds = new Set(
+        selectedNodes()
+          .filter((item) => item.type === "group")
+          .map((item) => item.id),
+      );
+      doc.nodes.forEach((item) => {
+        if (groupIds.has(item.parentGroupId)) item.parentGroupId = null;
+      });
       saveSoon();
       render();
     }
@@ -4115,7 +6216,10 @@ try {
     showToast("JSON exportado.");
   }
   function exportMarkdown() {
-    const title = String(doc.meta.workspace || "Projectium workspace").replace(/[\r\n]+/g, " ");
+    const title = String(doc.meta.workspace || "Projectium workspace").replace(
+      /[\r\n]+/g,
+      " ",
+    );
     const lines = [
       `# ${title}`,
       "",
@@ -4129,68 +6233,145 @@ try {
       "## Canvas structure",
     ];
     const seen = new Set();
-    const safeTitle = (node) => String(node.title || t("node.untitled")).replace(/[\r\n]+/g, " ");
+    const safeTitle = (node) =>
+      String(node.title || t("node.untitled")).replace(/[\r\n]+/g, " ");
     const indent = (level) => "  ".repeat(level);
     const addNode = (node, level = 0) => {
       if (!node || seen.has(node.id)) return;
       seen.add(node.id);
       const pad = indent(level);
       const typeLabel = t(`node.type.${node.type}`);
-      lines.push(`${pad}- **${typeLabel}: ${safeTitle(node)}** (id: \`${node.id}\`)`);
+      lines.push(
+        `${pad}- **${typeLabel}: ${safeTitle(node)}** (id: \`${node.id}\`)`,
+      );
       const detailPad = indent(level + 1);
       if (node.type === "task") {
         lines.push(`${detailPad}- Status: \`${taskStatus(node)}\``);
-        const description = String(node.description || node.content || "").trim();
-        if (description) lines.push(`${detailPad}- Description: ${description.replace(/\n/g, `\n${detailPad}  `)}`);
+        const description = String(
+          node.description || node.content || "",
+        ).trim();
+        if (description)
+          lines.push(
+            `${detailPad}- Description: ${description.replace(/\n/g, `\n${detailPad}  `)}`,
+          );
         if (node.subtasks?.length) {
           lines.push(`${detailPad}- Subtasks:`);
-          node.subtasks.forEach((item) => lines.push(`${detailPad}  - [${item.completed ? "x" : " "}] ${String(item.text || "(empty subtask)").replace(/[\r\n]+/g, " ")}`));
+          node.subtasks.forEach((item) =>
+            lines.push(
+              `${detailPad}  - [${item.completed ? "x" : " "}] ${String(item.text || "(empty subtask)").replace(/[\r\n]+/g, " ")}`,
+            ),
+          );
         }
       } else if (node.type === "chart") {
-        lines.push(`${detailPad}- Chart type: \`${node.chart?.type || "bar"}\``);
-        (node.chart?.data || []).forEach((point) => lines.push(`${detailPad}- ${String(point.label || "Item").replace(/[\r\n]+/g, " ")}: ${Number(point.value)}`));
+        lines.push(
+          `${detailPad}- Chart type: \`${node.chart?.type || "bar"}\``,
+        );
+        (node.chart?.data || []).forEach((point) =>
+          lines.push(
+            `${detailPad}- ${String(point.label || "Item").replace(/[\r\n]+/g, " ")}: ${Number(point.value)}`,
+          ),
+        );
       } else if (node.type === "reference") {
         const url = safeReferenceUrl(node.url);
         if (url) lines.push(`${detailPad}- URL: ${url}`);
-        if (node.description) lines.push(`${detailPad}- Description: ${String(node.description).trim().replace(/\n/g, `\n${detailPad}  `)}`);
+        if (node.description)
+          lines.push(
+            `${detailPad}- Description: ${String(node.description).trim().replace(/\n/g, `\n${detailPad}  `)}`,
+          );
       } else if (node.type === "script") {
         const language = String(node.language || "javascript");
         const code = String(node.content || "");
-        const fence = "~".repeat(Math.max(3, ...[...code.matchAll(/~+/g)].map((match) => match[0].length + 1)));
-        lines.push(`${detailPad}- Language: \`${language}\``, `${detailPad}- Source:`, "", `${detailPad}  ${fence}${language}`, ...code.split("\n").map((line) => `${detailPad}  ${line}`), `${detailPad}  ${fence}`, "");
+        const fence = "~".repeat(
+          Math.max(
+            3,
+            ...[...code.matchAll(/~+/g)].map((match) => match[0].length + 1),
+          ),
+        );
+        lines.push(
+          `${detailPad}- Language: \`${language}\``,
+          `${detailPad}- Source:`,
+          "",
+          `${detailPad}  ${fence}${language}`,
+          ...code.split("\n").map((line) => `${detailPad}  ${line}`),
+          `${detailPad}  ${fence}`,
+          "",
+        );
       } else if (node.type === "todo") {
-        if (node.items?.length) node.items.forEach((item) => {
-          lines.push(`${detailPad}- [${item.completed ? "x" : " "}] ${String(item.text || "(empty item)").replace(/[\r\n]+/g, " ")}`);
-          (item.children || []).forEach((child) => lines.push(`${detailPad}  - [${child.completed ? "x" : " "}] ${String(child.text || "(empty subtask)").replace(/[\r\n]+/g, " ")}`));
-        });
+        if (node.items?.length)
+          node.items.forEach((item) => {
+            lines.push(
+              `${detailPad}- [${item.completed ? "x" : " "}] ${String(item.text || "(empty item)").replace(/[\r\n]+/g, " ")}`,
+            );
+            (item.children || []).forEach((child) =>
+              lines.push(
+                `${detailPad}  - [${child.completed ? "x" : " "}] ${String(child.text || "(empty subtask)").replace(/[\r\n]+/g, " ")}`,
+              ),
+            );
+          });
         else lines.push(`${detailPad}- (empty list)`);
       } else {
-        const description = String(node.description || node.content || "").trim();
-        if (description) lines.push(`${detailPad}- Description: ${description.replace(/\n/g, `\n${detailPad}  `)}`);
-        if (node.type === "group") lines.push(`${detailPad}- Group state: ${node.collapsed ? "collapsed" : "expanded"}`);
+        const description = String(
+          node.description || node.content || "",
+        ).trim();
+        if (description)
+          lines.push(
+            `${detailPad}- Description: ${description.replace(/\n/g, `\n${detailPad}  `)}`,
+          );
+        if (node.type === "group")
+          lines.push(
+            `${detailPad}- Group state: ${node.collapsed ? "collapsed" : "expanded"}`,
+          );
       }
       if (node.type === "group") {
-        const children = doc.nodes.filter((item) => item.parentGroupId === node.id);
+        const children = doc.nodes.filter(
+          (item) => item.parentGroupId === node.id,
+        );
         if (children.length) {
-          lines.push(`${detailPad}- Contains ${children.length} direct node(s):`);
+          lines.push(
+            `${detailPad}- Contains ${children.length} direct node(s):`,
+          );
           children.forEach((child) => addNode(child, level + 2));
         }
       }
     };
-    doc.nodes.filter((node) => !node.parentGroupId).forEach((node) => addNode(node));
-    doc.nodes.filter((node) => !seen.has(node.id)).forEach((node) => addNode(node));
+    doc.nodes
+      .filter((node) => !node.parentGroupId)
+      .forEach((node) => addNode(node));
+    doc.nodes
+      .filter((node) => !seen.has(node.id))
+      .forEach((node) => addNode(node));
     lines.push("", "## Connections", "");
     if (!doc.edges.length) lines.push("No connections are defined.");
-    else doc.edges.forEach((edge) => {
-      const from = getNode(edge.from), to = getNode(edge.to);
-      if (from && to) lines.push(`- **${safeTitle(from)}** (\`${from.id}\`) --${edge.kind}--> **${safeTitle(to)}** (\`${to.id}\`)`);
+    else
+      doc.edges.forEach((edge) => {
+        const from = getNode(edge.from),
+          to = getNode(edge.to);
+        if (from && to)
+          lines.push(
+            `- **${safeTitle(from)}** (\`${from.id}\`) --${edge.kind}--> **${safeTitle(to)}** (\`${to.id}\`)`,
+          );
+      });
+    lines.push(
+      "",
+      "## Status definitions",
+      "",
+      "- `unlocked`: task has no incomplete prerequisites.",
+      "- `doing`: task has at least one prerequisite and all are complete.",
+      "- `blocked`: one or more prerequisite tasks are incomplete.",
+      "- `done`: task is marked complete.",
+      "",
+    );
+    const blob = new Blob([lines.join("\n")], {
+      type: "text/markdown;charset=utf-8",
     });
-    lines.push("", "## Status definitions", "", "- `unlocked`: task has no incomplete prerequisites.", "- `doing`: task has at least one prerequisite and all are complete.", "- `blocked`: one or more prerequisite tasks are incomplete.", "- `done`: task is marked complete.", "");
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    const safeName = title.toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "workspace";
+    const safeName =
+      title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gi, "-")
+        .replace(/^-|-$/g, "") || "workspace";
     link.download = `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.md`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -4200,21 +6381,29 @@ try {
     const hiddenTask = (node) => {
       if (node.type !== "task") return false;
       const status = taskStatus(node);
-      return (options.hideNextUp && ["unlocked", "doing"].includes(status))
-        || (options.hideBlocked && status === "blocked")
-        || (options.hideDone && status === "done");
+      return (
+        (options.hideNextUp && ["unlocked", "doing"].includes(status)) ||
+        (options.hideBlocked && status === "blocked") ||
+        (options.hideDone && status === "done")
+      );
     };
-    const nodes = doc.nodes.filter((node) => !hiddenByCollapsedGroup(node) && !hiddenTask(node));
-    if (!nodes.length) { showToast(t("export.emptyCanvas")); return; }
+    const nodes = doc.nodes.filter(
+      (node) => !hiddenByCollapsedGroup(node) && !hiddenTask(node),
+    );
+    if (!nodes.length) {
+      showToast(t("export.emptyCanvas"));
+      return;
+    }
     const visible = new Set(nodes.map((node) => node.id));
     const dimensions = (node) => {
       const defaults = nodeDimensions(node.type);
       const minimum = resizeMinimum(node);
       return {
         width: Math.max(minimum.width, Number(node.width) || defaults.width),
-        height: node.type === "group" && node.collapsed
-          ? 48
-          : Math.max(minimum.height, Number(node.height) || defaults.height),
+        height:
+          node.type === "group" && node.collapsed
+            ? 48
+            : Math.max(minimum.height, Number(node.height) || defaults.height),
       };
     };
     const boxes = nodes.map((node) => ({ node, ...dimensions(node) }));
@@ -4225,13 +6414,22 @@ try {
     const maxY = Math.max(...boxes.map((box) => box.node.y + box.height));
     const width = Math.max(200, maxX - minX + margin * 2);
     const height = Math.max(160, maxY - minY + margin * 2);
-    const clipIds = new Map(boxes.map((box, index) => [box.node.id, `node-clip-${index}`]));
-    const parts = [`<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Projectium canvas export"><defs><marker id="arrow-depends" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9.2" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#9d91ff"/></marker><marker id="arrow-relates" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9.2" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#8290a9"/></marker>`];
-    parts.push(`<marker id="origin-dot" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="5" refY="5" markerUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.5" fill="#52d49a" stroke="#0b0e16" stroke-width="1.5"/></marker>`);
+    const clipIds = new Map(
+      boxes.map((box, index) => [box.node.id, `node-clip-${index}`]),
+    );
+    const parts = [
+      `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="Projectium canvas export"><defs><marker id="arrow-depends" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9.2" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#9d91ff"/></marker><marker id="arrow-relates" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" refX="9.2" refY="5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L10,5 L0,10 z" fill="#8290a9"/></marker>`,
+    ];
+    parts.push(
+      `<marker id="origin-dot" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="5" refY="5" markerUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3.5" fill="#52d49a" stroke="#0b0e16" stroke-width="1.5"/></marker>`,
+    );
     boxes.forEach(({ node }, index) => {
-      const x = node.x - minX + margin, y = node.y - minY + margin;
+      const x = node.x - minX + margin,
+        y = node.y - minY + margin;
       const boxSize = dimensions(node);
-      parts.push(`<clipPath id="${clipIds.get(node.id)}" clipPathUnits="userSpaceOnUse"><rect x="${x + 10}" y="${y + 7}" width="${Math.max(1, boxSize.width - 20)}" height="${Math.max(1, boxSize.height - 14)}" rx="4"/></clipPath>`);
+      parts.push(
+        `<clipPath id="${clipIds.get(node.id)}" clipPathUnits="userSpaceOnUse"><rect x="${x + 10}" y="${y + 7}" width="${Math.max(1, boxSize.width - 20)}" height="${Math.max(1, boxSize.height - 14)}" rx="4"/></clipPath>`,
+      );
     });
     parts.push(`</defs><rect width="100%" height="100%" fill="#0b0e16"/>`);
     const edgeParts = [];
@@ -4247,17 +6445,36 @@ try {
     };
     doc.edges.forEach((edge) => {
       const endpoints = ProjectiumCore.visibleEdgeEndpoints(edge, doc.nodes);
-      const from = endpoints?.from, to = endpoints?.to;
+      const from = endpoints?.from,
+        to = endpoints?.to;
       if (!from || !to || !visible.has(from.id) || !visible.has(to.id)) return;
-      const obstacles = nodes.filter((node) => node.id !== from.id && node.id !== to.id && !(node.type === "group" && (containsNode(node, from) || containsNode(node, to))));
-      const geometry = connectionGeometry(from, to, { x: margin - minX, y: margin - minY }, obstacles);
+      const obstacles = nodes.filter(
+        (node) =>
+          node.id !== from.id &&
+          node.id !== to.id &&
+          !(
+            node.type === "group" &&
+            (containsNode(node, from) || containsNode(node, to))
+          ),
+      );
+      const geometry = connectionGeometry(
+        from,
+        to,
+        { x: margin - minX, y: margin - minY },
+        obstacles,
+      );
       const color = edge.kind === "depends" ? "#9d91ff" : "#8290a9";
       const dash = connectionDash(edge.kind);
-      const source = escapeHtml(from.title || from.type), destination = escapeHtml(to.title || to.type);
-      edgeParts.push(`<path d="${geometry.path}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash === "none" ? "none" : dash}" stroke-linecap="round" marker-start="url(#origin-dot)" marker-end="url(#arrow-${edge.kind})" aria-label="From: ${source} to: ${destination}"><title>From: ${source} → To: ${destination}</title></path>`);
+      const source = escapeHtml(from.title || from.type),
+        destination = escapeHtml(to.title || to.type);
+      edgeParts.push(
+        `<path d="${geometry.path}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash === "none" ? "none" : dash}" stroke-linecap="round" marker-start="url(#origin-dot)" marker-end="url(#arrow-${edge.kind})" aria-label="From: ${source} to: ${destination}"><title>From: ${source} → To: ${destination}</title></path>`,
+      );
     });
     const groupDepth = (node) => {
-      let level = 0, parent = node.parentGroupId, seenParents = new Set();
+      let level = 0,
+        parent = node.parentGroupId,
+        seenParents = new Set();
       while (parent && !seenParents.has(parent)) {
         seenParents.add(parent);
         const item = getNode(parent);
@@ -4267,94 +6484,167 @@ try {
       }
       return level;
     };
-    const groupParts = [], nodeParts = [];
-    boxes.sort((a, b) => {
-      if (a.node.type === "group" && b.node.type !== "group") return -1;
-      if (a.node.type !== "group" && b.node.type === "group") return 1;
-      if (a.node.type === "group" && b.node.type === "group") return groupDepth(a.node) - groupDepth(b.node);
-      return (a.node.zIndex || 0) - (b.node.zIndex || 0);
-    }).forEach(({ node, width: boxWidth, height: boxHeight }, index) => {
-      const x = node.x - minX + margin, y = node.y - minY + margin;
-      const accent = /^#[\da-f]{3,8}$/i.test(node.accentColor || "") ? node.accentColor : "#45d7cf";
-      const fill = node.type === "group" ? "#171e2e" : "#151b29";
-      const typeLabel = escapeHtml(t(`node.type.${node.type}`).toUpperCase());
-      const title = String(node.title || t("node.untitled"));
-      let rawBody = node.type === "reference"
-        ? (safeReferenceUrl(node.url) || node.url || "")
-        : node.type === "chart"
-          ? ""
-        : node.type === "todo"
-          ? (node.items || []).map((item) => `[${item.completed ? "x" : " "}] ${item.text}`).join("\n") || t("todo.emptyList")
-          : node.type === "script"
-            ? `${String(node.language || "javascript").toUpperCase()}\n${node.content || ""}`
-            : node.type === "task"
-              ? `Status: ${taskStatus(node)}${node.description || node.content ? `\n${node.description || node.content}` : ""}${node.subtasks?.length ? `\n${node.subtasks.map((item) => `[${item.completed ? "x" : " "}] ${item.text || "(empty subtask)"}`).join("\n")}` : ""}`
-              : node.type === "group"
-                ? `${doc.nodes.filter((child) => child.parentGroupId === node.id).length} item(s)`
-                : node.description || node.content || "";
-      const fontFamily = "system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Arial, sans-serif";
-      const measureContext = document.createElement("canvas").getContext("2d");
-      const wrap = (value, maxWidth, size, weight = 400, maxLines = Infinity) => {
-        if (!value || maxLines < 1) return [];
-        const font = `${weight} ${size}px ${fontFamily}`;
-        if (measureContext) measureContext.font = font;
-        const measure = (line) => measureContext ? measureContext.measureText(line).width : line.length * size * 0.56;
-        const output = [];
-        const hardLines = String(value).replace(/\t/g, "  ").split(/\r?\n/);
-        for (const hardLine of hardLines) {
-          const words = hardLine.trim().split(/\s+/).filter(Boolean);
-          if (!words.length) { if (output.length < maxLines) output.push(""); continue; }
-          let current = "";
-          for (const word of words) {
-            const candidate = current ? `${current} ${word}` : word;
-            if (measure(candidate) <= maxWidth) { current = candidate; continue; }
-            if (current) { output.push(current); current = ""; }
-            let chunk = "";
-            for (const character of Array.from(word)) {
-              if (chunk && measure(chunk + character) > maxWidth) { output.push(chunk); chunk = character; }
-              else chunk += character;
+    const groupParts = [],
+      nodeParts = [];
+    boxes
+      .sort((a, b) => {
+        if (a.node.type === "group" && b.node.type !== "group") return -1;
+        if (a.node.type !== "group" && b.node.type === "group") return 1;
+        if (a.node.type === "group" && b.node.type === "group")
+          return groupDepth(a.node) - groupDepth(b.node);
+        return (a.node.zIndex || 0) - (b.node.zIndex || 0);
+      })
+      .forEach(({ node, width: boxWidth, height: boxHeight }, index) => {
+        const x = node.x - minX + margin,
+          y = node.y - minY + margin;
+        const accent = /^#[\da-f]{3,8}$/i.test(node.accentColor || "")
+          ? node.accentColor
+          : "#45d7cf";
+        const fill = node.type === "group" ? "#171e2e" : "#151b29";
+        const typeLabel = escapeHtml(t(`node.type.${node.type}`).toUpperCase());
+        const title = String(node.title || t("node.untitled"));
+        let rawBody =
+          node.type === "reference"
+            ? safeReferenceUrl(node.url) || node.url || ""
+            : node.type === "chart"
+              ? ""
+              : node.type === "todo"
+                ? (node.items || [])
+                    .map(
+                      (item) => `[${item.completed ? "x" : " "}] ${item.text}`,
+                    )
+                    .join("\n") || t("todo.emptyList")
+                : node.type === "script"
+                  ? `${String(node.language || "javascript").toUpperCase()}\n${node.content || ""}`
+                  : node.type === "task"
+                    ? `Status: ${taskStatus(node)}${node.description || node.content ? `\n${node.description || node.content}` : ""}${node.subtasks?.length ? `\n${node.subtasks.map((item) => `[${item.completed ? "x" : " "}] ${item.text || "(empty subtask)"}`).join("\n")}` : ""}`
+                    : node.type === "group"
+                      ? `${doc.nodes.filter((child) => child.parentGroupId === node.id).length} item(s)`
+                      : node.description || node.content || "";
+        const fontFamily =
+          "system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Arial, sans-serif";
+        const measureContext = document
+          .createElement("canvas")
+          .getContext("2d");
+        const wrap = (
+          value,
+          maxWidth,
+          size,
+          weight = 400,
+          maxLines = Infinity,
+        ) => {
+          if (!value || maxLines < 1) return [];
+          const font = `${weight} ${size}px ${fontFamily}`;
+          if (measureContext) measureContext.font = font;
+          const measure = (line) =>
+            measureContext
+              ? measureContext.measureText(line).width
+              : line.length * size * 0.56;
+          const output = [];
+          const hardLines = String(value).replace(/\t/g, "  ").split(/\r?\n/);
+          for (const hardLine of hardLines) {
+            const words = hardLine.trim().split(/\s+/).filter(Boolean);
+            if (!words.length) {
+              if (output.length < maxLines) output.push("");
+              continue;
             }
-            current = chunk;
+            let current = "";
+            for (const word of words) {
+              const candidate = current ? `${current} ${word}` : word;
+              if (measure(candidate) <= maxWidth) {
+                current = candidate;
+                continue;
+              }
+              if (current) {
+                output.push(current);
+                current = "";
+              }
+              let chunk = "";
+              for (const character of Array.from(word)) {
+                if (chunk && measure(chunk + character) > maxWidth) {
+                  output.push(chunk);
+                  chunk = character;
+                } else chunk += character;
+              }
+              current = chunk;
+              if (output.length >= maxLines) break;
+            }
+            if (current && output.length < maxLines) output.push(current);
             if (output.length >= maxLines) break;
           }
-          if (current && output.length < maxLines) output.push(current);
-          if (output.length >= maxLines) break;
-        }
-        return output.slice(0, maxLines);
-      };
-      const innerWidth = Math.max(24, boxWidth - 30);
-      const titleLineLimit = Math.max(1, Math.min(3, Math.floor((boxHeight - 58) / 18)));
-      const titleLines = wrap(title, innerWidth, 14, 700, titleLineLimit);
-      const titleY = y + 41;
-      const bodyY = titleY + Math.max(1, titleLines.length) * 18 + 5;
-      const availableBodyLines = Math.max(0, Math.floor((y + boxHeight - 10 - bodyY) / 14));
-      const bodyLines = wrap(rawBody, innerWidth, 10.5, 400, Math.min(availableBodyLines, 28));
-      const titleMarkup = titleLines.map((line, lineIndex) => `<tspan x="${x + 14}" dy="${lineIndex ? 18 : 0}">${escapeHtml(line)}</tspan>`).join("");
-      const bodyMarkup = bodyLines.map((line, lineIndex) => `<tspan x="${x + 14}" dy="${lineIndex ? 14 : 0}">${escapeHtml(line)}</tspan>`).join("");
-      const bodyFont = `font-family="${fontFamily}" font-size="10.5"`;
-      const chartMarkup = node.type === "chart" ? (() => {
-        const chartSvg = renderChartSvg(node);
-        chartSvg.setAttribute("x", x + 12);
-        chartSvg.setAttribute("y", bodyY - 12);
-        chartSvg.setAttribute("width", Math.max(1, boxWidth - 24));
-        chartSvg.setAttribute("height", Math.max(48, y + boxHeight - bodyY - 4));
-        chartSvg.setAttribute("font-family", fontFamily);
-        return chartSvg.outerHTML;
-      })() : "";
-      const bodyText = node.type === "chart" ? "" : `<text x="${x + 14}" y="${bodyY}" fill="#aab4c9" ${bodyFont}>${bodyMarkup}</text>`;
-      (node.type === "group" ? groupParts : nodeParts).push(`<g><rect x="${x}" y="${y}" width="${boxWidth}" height="${boxHeight}" rx="12" fill="${fill}" stroke="${accent}" stroke-width="2"/><g clip-path="url(#${clipIds.get(node.id)})"><text x="${x + 14}" y="${y + 20}" fill="#98a3ba" font-family="${fontFamily}" font-size="9" font-weight="700">${typeLabel}</text><text x="${x + 14}" y="${titleY}" fill="#edf2ff" font-family="${fontFamily}" font-size="14" font-weight="700">${titleMarkup}</text>${chartMarkup}${bodyText}</g></g>`);
-    });
+          return output.slice(0, maxLines);
+        };
+        const innerWidth = Math.max(24, boxWidth - 30);
+        const titleLineLimit = Math.max(
+          1,
+          Math.min(3, Math.floor((boxHeight - 58) / 18)),
+        );
+        const titleLines = wrap(title, innerWidth, 14, 700, titleLineLimit);
+        const titleY = y + 41;
+        const bodyY = titleY + Math.max(1, titleLines.length) * 18 + 5;
+        const availableBodyLines = Math.max(
+          0,
+          Math.floor((y + boxHeight - 10 - bodyY) / 14),
+        );
+        const bodyLines = wrap(
+          rawBody,
+          innerWidth,
+          10.5,
+          400,
+          Math.min(availableBodyLines, 28),
+        );
+        const titleMarkup = titleLines
+          .map(
+            (line, lineIndex) =>
+              `<tspan x="${x + 14}" dy="${lineIndex ? 18 : 0}">${escapeHtml(line)}</tspan>`,
+          )
+          .join("");
+        const bodyMarkup = bodyLines
+          .map(
+            (line, lineIndex) =>
+              `<tspan x="${x + 14}" dy="${lineIndex ? 14 : 0}">${escapeHtml(line)}</tspan>`,
+          )
+          .join("");
+        const bodyFont = `font-family="${fontFamily}" font-size="10.5"`;
+        const chartMarkup =
+          node.type === "chart"
+            ? (() => {
+                const chartSvg = renderChartSvg(node);
+                chartSvg.setAttribute("x", x + 12);
+                chartSvg.setAttribute("y", bodyY - 12);
+                chartSvg.setAttribute("width", Math.max(1, boxWidth - 24));
+                chartSvg.setAttribute(
+                  "height",
+                  Math.max(48, y + boxHeight - bodyY - 4),
+                );
+                chartSvg.setAttribute("font-family", fontFamily);
+                return chartSvg.outerHTML;
+              })()
+            : "";
+        const bodyText =
+          node.type === "chart"
+            ? ""
+            : `<text x="${x + 14}" y="${bodyY}" fill="#aab4c9" ${bodyFont}>${bodyMarkup}</text>`;
+        (node.type === "group" ? groupParts : nodeParts).push(
+          `<g><rect x="${x}" y="${y}" width="${boxWidth}" height="${boxHeight}" rx="12" fill="${fill}" stroke="${accent}" stroke-width="2"/><g clip-path="url(#${clipIds.get(node.id)})"><text x="${x + 14}" y="${y + 20}" fill="#98a3ba" font-family="${fontFamily}" font-size="9" font-weight="700">${typeLabel}</text><text x="${x + 14}" y="${titleY}" fill="#edf2ff" font-family="${fontFamily}" font-size="14" font-weight="700">${titleMarkup}</text>${chartMarkup}${bodyText}</g></g>`,
+        );
+      });
     parts.push(...groupParts, ...edgeParts, ...nodeParts);
     parts.push("</svg>");
-    const format = ["svg", "png", "jpg"].includes(options.format) ? options.format : "svg";
-    let blob = new Blob([parts.join("")], { type: "image/svg+xml;charset=utf-8" });
+    const format = ["svg", "png", "jpg"].includes(options.format)
+      ? options.format
+      : "svg";
+    let blob = new Blob([parts.join("")], {
+      type: "image/svg+xml;charset=utf-8",
+    });
     if (format !== "svg") {
       const svgUrl = URL.createObjectURL(blob);
       try {
         const image = await new Promise((resolve, reject) => {
           const source = new Image();
           source.onload = () => resolve(source);
-          source.onerror = () => reject(new Error("Unable to render the SVG image."));
+          source.onerror = () =>
+            reject(new Error("Unable to render the SVG image."));
           source.src = svgUrl;
         });
         const raster = document.createElement("canvas");
@@ -4368,7 +6658,15 @@ try {
         }
         context.drawImage(image, 0, 0, raster.width, raster.height);
         blob = await new Promise((resolve, reject) => {
-          raster.toBlob((result) => result && result.type === (format === "jpg" ? "image/jpeg" : "image/png") ? resolve(result) : reject(new Error("Unable to encode the image.")), format === "jpg" ? "image/jpeg" : "image/png", 0.95);
+          raster.toBlob(
+            (result) =>
+              result &&
+              result.type === (format === "jpg" ? "image/jpeg" : "image/png")
+                ? resolve(result)
+                : reject(new Error("Unable to encode the image.")),
+            format === "jpg" ? "image/jpeg" : "image/png",
+            0.95,
+          );
         });
       } catch (error) {
         console.error(error);
@@ -4381,7 +6679,11 @@ try {
     const link = document.createElement("a");
     const imageUrl = URL.createObjectURL(blob);
     link.href = imageUrl;
-    const safeName = (doc.meta.workspace || "workspace").toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "workspace";
+    const safeName =
+      (doc.meta.workspace || "workspace")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gi, "-")
+        .replace(/^-|-$/g, "") || "workspace";
     link.download = `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.${format}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
@@ -4392,7 +6694,10 @@ try {
     const nodeIds = new Set(doc.nodes.map((node) => node.id));
     const skipped = [];
     const acceptedNodes = imported.nodes.filter((node) => {
-      if (nodeIds.has(node.id)) { skipped.push(`Node ${node.id}: duplicate ID`); return false; }
+      if (nodeIds.has(node.id)) {
+        skipped.push(`Node ${node.id}: duplicate ID`);
+        return false;
+      }
       return true;
     });
     const acceptedIds = new Set(acceptedNodes.map((node) => node.id));
@@ -4402,17 +6707,54 @@ try {
     const acceptedEdges = [];
     imported.edges.forEach((edge) => {
       const key = `${edge.from}|${edge.to}|${edge.kind}`;
-      if (!doc.nodes.some((node) => node.id === edge.from) && !acceptedIds.has(edge.from) || !doc.nodes.some((node) => node.id === edge.to) && !acceptedIds.has(edge.to)) { skipped.push(`Edge ${edge.id}: missing endpoint`); return; }
-      if (edgeKeys.has(key)) { skipped.push(`Edge ${edge.id}: duplicate relationship`); return; }
-      if (edge.kind === "depends" && ProjectiumCore.wouldCreateDependencyCycle([...doc.nodes, ...acceptedNodes], [...doc.edges, ...acceptedEdges], edge.from, edge.to)) { skipped.push(`Edge ${edge.id}: dependency cycle`); return; }
-      acceptedEdges.push(edge); edgeKeys.add(key);
+      if (
+        (!doc.nodes.some((node) => node.id === edge.from) &&
+          !acceptedIds.has(edge.from)) ||
+        (!doc.nodes.some((node) => node.id === edge.to) &&
+          !acceptedIds.has(edge.to))
+      ) {
+        skipped.push(`Edge ${edge.id}: missing endpoint`);
+        return;
+      }
+      if (edgeKeys.has(key)) {
+        skipped.push(`Edge ${edge.id}: duplicate relationship`);
+        return;
+      }
+      if (
+        edge.kind === "depends" &&
+        ProjectiumCore.wouldCreateDependencyCycle(
+          [...doc.nodes, ...acceptedNodes],
+          [...doc.edges, ...acceptedEdges],
+          edge.from,
+          edge.to,
+        )
+      ) {
+        skipped.push(`Edge ${edge.id}: dependency cycle`);
+        return;
+      }
+      acceptedEdges.push(edge);
+      edgeKeys.add(key);
     });
     if (acceptedNodes.length || acceptedEdges.length) pushUndo();
     doc.nodes.push(...acceptedNodes);
     doc.edges.push(...acceptedEdges);
-    if (skipped.length) window.alert(`${t("import.mergeReport").replace("{nodes}", String(acceptedNodes.length)).replace("{edges}", String(acceptedEdges.length)).replace("{skipped}", String(skipped.length))}\n\n${skipped.join("\n")}`);
-    else showToast(t("import.mergeReport").replace("{nodes}", String(acceptedNodes.length)).replace("{edges}", String(acceptedEdges.length)).replace("{skipped}", "0"));
-    return { nodes: acceptedNodes.length, edges: acceptedEdges.length, skipped: skipped.length, reasons: skipped };
+    if (skipped.length)
+      window.alert(
+        `${t("import.mergeReport").replace("{nodes}", String(acceptedNodes.length)).replace("{edges}", String(acceptedEdges.length)).replace("{skipped}", String(skipped.length))}\n\n${skipped.join("\n")}`,
+      );
+    else
+      showToast(
+        t("import.mergeReport")
+          .replace("{nodes}", String(acceptedNodes.length))
+          .replace("{edges}", String(acceptedEdges.length))
+          .replace("{skipped}", "0"),
+      );
+    return {
+      nodes: acceptedNodes.length,
+      edges: acceptedEdges.length,
+      skipped: skipped.length,
+      reasons: skipped,
+    };
   }
   function showToast(message) {
     const toast = $("#toast");
@@ -4422,15 +6764,46 @@ try {
     toastTimer = setTimeout(() => toast.classList.remove("show"), 3600);
   }
   document.addEventListener("keydown", (event) => {
-    if (storageReadOnly && ((event.metaKey || event.ctrlKey) || ["Delete", "Backspace"].includes(event.key))) { event.preventDefault(); return; }
-    const editingText = Boolean(event.target.closest?.("input, textarea, select, [contenteditable='true']"));
+    if (
+      storageReadOnly &&
+      (event.metaKey ||
+        event.ctrlKey ||
+        ["Delete", "Backspace"].includes(event.key))
+    ) {
+      event.preventDefault();
+      return;
+    }
+    const editingText = Boolean(
+      event.target.closest?.(
+        "input, textarea, select, [contenteditable='true']",
+      ),
+    );
     if (!editingText && (event.metaKey || event.ctrlKey)) {
       const key = event.key.toLowerCase();
-      if (key === "u") { event.preventDefault(); toggleSnap(); return; }
-      if ((key === "y" || (key === "z" && event.shiftKey))) { event.preventDefault(); redo(); return; }
-      if (key === "c" && copySelectedNodes()) { event.preventDefault(); return; }
-      if (key === "x" && clipboardSelection().nodes.length) { event.preventDefault(); cutSelectedNodes(); return; }
-      if (key === "v" && nodeClipboard?.nodes.length) { event.preventDefault(); pasteNodes(); return; }
+      if (key === "u") {
+        event.preventDefault();
+        toggleSnap();
+        return;
+      }
+      if (key === "y" || (key === "z" && event.shiftKey)) {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (key === "c" && copySelectedNodes()) {
+        event.preventDefault();
+        return;
+      }
+      if (key === "x" && clipboardSelection().nodes.length) {
+        event.preventDefault();
+        cutSelectedNodes();
+        return;
+      }
+      if (key === "v" && nodeClipboard?.nodes.length) {
+        event.preventDefault();
+        pasteNodes();
+        return;
+      }
     }
     if (event.key === "Escape" && !contextMenu.hidden) {
       closeContextMenu({ returnFocus: true });
@@ -4484,14 +6857,31 @@ try {
   document.addEventListener("keyup", (event) => {
     if (event.code === "Space") canvas.classList.remove("space-pan");
   });
-  [["#undo-button","Ctrl/⌘+Z"],["#connect-button","Ctrl/⌘+Space"],["#snap-toggle","Ctrl+U"],["#export-button","JSON / HTML export"]].forEach(([sel,hint])=>{const el=$(sel);if(el)el.title=`${el.title ? el.title+" · " : ""}${hint}`;});
+  [
+    ["#undo-button", "Ctrl/⌘+Z"],
+    ["#connect-button", "Ctrl/⌘+Space"],
+    ["#snap-toggle", "Ctrl+U"],
+    ["#export-button", "JSON / HTML export"],
+  ].forEach(([sel, hint]) => {
+    const el = $(sel);
+    if (el) el.title = `${el.title ? el.title + " · " : ""}${hint}`;
+  });
   canvas.dataset.grid = doc.settings.grid || "dots";
   updateSnapToggle();
   applyPanelPreferences();
   applyThemeState(themeState, { persist: true });
   persistSkinPreferences(skinPreferences);
   $("#workspace-name").value = doc.meta.workspace || "Meu projeto";
-  loadLocale().then(() => { if (location.hash.startsWith("#project=")) void consumeProjectDeepLink(); });
+  loadLocale().then(() => {
+    if (location.hash.startsWith("#project=")) void consumeProjectDeepLink();
+  });
   // Update clock nodes without repainting the whole graph more than once per minute.
-  setInterval(() => { const clockNodes=visibleNodes().filter((n)=>n.type==="datetime"); if(clockNodes.length) clockNodes.forEach((n)=>{const e=$(`.node[data-id="${CSS.escape(n.id)}"] .node-content`);if(e)renderNodeContent(n,e);}); }, 30_000);
+  setInterval(() => {
+    const clockNodes = visibleNodes().filter((n) => n.type === "datetime");
+    if (clockNodes.length)
+      clockNodes.forEach((n) => {
+        const e = $(`.node[data-id="${CSS.escape(n.id)}"] .node-content`);
+        if (e) renderNodeContent(n, e);
+      });
+  }, 30_000);
 })();
