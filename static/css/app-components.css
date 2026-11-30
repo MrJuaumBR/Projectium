@@ -1200,7 +1200,7 @@
 }
 .export-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
   padding: 4px;
   border: 1px solid var(--color-border);
@@ -1239,6 +1239,32 @@
 }
 .export-panel .modal-actions > .button {
   width: 100%;
+}
+.export-destination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.export-destination > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+.export-destination > label input { accent-color: var(--color-primary); }
+.export-destination > button { min-height: 34px; padding: 5px 9px; font-size: 11px; }
+.export-destination > .field-hint {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .export-dialog .modal-header {
   display: flex;
@@ -1297,6 +1323,17 @@
   gap: 9px;
   margin-top: 20px;
 }
+.import-image-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  margin: 10px auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+  background: #fff;
+}
+.import-image-preview[hidden] { display: none !important; }
 
 @media (max-width: 1050px) {
   .app-shell {

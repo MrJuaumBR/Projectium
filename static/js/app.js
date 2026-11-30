@@ -13,7 +13,7 @@ import { getURLCharacterLimit } from "./utils.js";
 const PROJECT_DATA = {
   name: "Projectium", // Name, stays unchanged since its the project name
   version: 3, // project version
-  revision: 1, // version revision, used to know when a bug is fixed, so it increases by one per small update
+  revision: 2, // version revision, used to know when a bug is fixed, so it increases by one per small update
 };
 
 const ProjectiumCore = globalThis.ProjectiumCore;
@@ -59,6 +59,12 @@ try {
   const WELCOME_DISMISSED_KEY = "projectium:welcome-dismissed:v1";
   const PANEL_PREFERENCES_KEY = "projectium:panels:v1";
   const SCRIPT_LANGUAGE_KEY = "projectium:script-language:v1";
+  const PNG_METADATA_KEYWORD = "Projectium.Workspace";
+  const PNG_METADATA_PREFIX = "Projectium-PNG-Metadata/1\n";
+  const PNG_MAX_JSON_BYTES = 16 * 1024 * 1024;
+  const PNG_MAX_METADATA_BYTES = 22 * 1024 * 1024;
+  const PNG_MAX_IMAGE_IMPORT_BYTES = 16 * 1024 * 1024;
+  const exportTargetHandles = new Map();
   const AUTOSAVE_MS = 2000;
   const NODE_TYPES = [
     "task",
@@ -2322,7 +2328,10 @@ try {
     return null;
   }
   function renderMediaPreview(node, content) {
-    const url = safeReferenceUrl(node.mediaUrl);
+    const embeddedPng = typeof node.mediaData === "string" && node.mediaData.length <= Math.ceil(PNG_MAX_IMAGE_IMPORT_BYTES * 4 / 3) + 64 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(node.mediaData)
+      ? node.mediaData
+      : null;
+    const url = embeddedPng || safeReferenceUrl(node.mediaUrl);
     const kind = ["image", "video", "audio", "link", "embed"].includes(
       node.mediaKind,
     )
@@ -5454,7 +5463,7 @@ try {
   $("#export-close").addEventListener("click", () =>
     $("#export-dialog").close(),
   );
-  $("#export-json-button").addEventListener("click", () => saveManualBackup());
+  $("#export-json-button").addEventListener("click", () => saveManualBackup("json"));
   $("#export-html-button").addEventListener("click", () =>
     downloadProjectLauncher(doc).catch((error) => showToast(error.message)),
   );
@@ -5462,7 +5471,7 @@ try {
     copyProjectShareLink(doc),
   );
   $("#export-markdown-button").addEventListener("click", () =>
-    exportMarkdown(),
+    exportMarkdown().catch((error) => showToast(error.message)),
   );
   $("#export-image-download").addEventListener("click", () => {
     const dialog = $("#export-dialog");
@@ -5471,11 +5480,18 @@ try {
       hideBlocked: $("#export-hide-blocked").checked,
       hideDone: $("#export-hide-done").checked,
       format: $("#export-image-format").value,
+      targetKey: "image",
     };
     dialog.close();
-    exportCanvasImage(options);
+    exportCanvasImage(options).catch((error) => showToast(error.message));
   });
-  $("#banner-export").addEventListener("click", saveManualBackup);
+  $("#export-png-project-download").addEventListener("click", () => {
+    $("#export-dialog").close();
+    exportCanvasImage({ format: "png", projectMetadata: true, targetKey: "png-project" })
+      .catch((error) => showToast(error.message));
+  });
+  initializeExportDestinations();
+  $("#banner-export").addEventListener("click", () => saveManualBackup("json"));
   $("#banner-close").addEventListener(
     "click",
     () => ($("#blocking-banner").hidden = true),
@@ -5508,22 +5524,242 @@ try {
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
     return new Response(stream).text();
   }
-  async function downloadProjectJson(text, filename) {
+  function bytesToBase64(bytes) {
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    return btoa(binary);
+  }
+  function bytesFromBase64(value) {
+    if (typeof value !== "string" || value.length % 4 === 1 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value))
+      throw new Error(t("import.pngMetadataInvalid"));
+    const binary = atob(value);
+    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  }
+  let pngCrcTable = null;
+  function pngCrc32(bytes) {
+    if (!pngCrcTable) {
+      pngCrcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let value = n;
+        for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+        pngCrcTable[n] = value >>> 0;
+      }
+    }
+    let crc = 0xffffffff;
+    for (const byte of bytes) crc = pngCrcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+  function pngChunk(type, data) {
+    const typeBytes = new TextEncoder().encode(type);
+    const result = new Uint8Array(12 + data.length);
+    const view = new DataView(result.buffer);
+    view.setUint32(0, data.length);
+    result.set(typeBytes, 4);
+    result.set(data, 8);
+    const crcInput = new Uint8Array(4 + data.length);
+    crcInput.set(typeBytes);
+    crcInput.set(data, 4);
+    view.setUint32(8 + data.length, pngCrc32(crcInput));
+    return result;
+  }
+  function parsePngChunks(bytes) {
+    const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (bytes.length < 20 || signature.some((value, index) => bytes[index] !== value))
+      throw new Error(t("import.pngMetadataInvalid"));
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const chunks = [];
+    let offset = 8;
+    let foundEnd = false;
+    while (offset + 12 <= bytes.length) {
+      const length = view.getUint32(offset);
+      const end = offset + 12 + length;
+      if (end > bytes.length || end < offset) throw new Error(t("import.pngMetadataInvalid"));
+      const type = new TextDecoder("ascii").decode(bytes.subarray(offset + 4, offset + 8));
+      chunks.push({ type, offset, length, dataStart: offset + 8, end });
+      offset = end;
+      if (type === "IEND") { foundEnd = true; break; }
+    }
+    if (!foundEnd || offset !== bytes.length) throw new Error(t("import.pngMetadataInvalid"));
+    return chunks;
+  }
+  async function decompressProjectBytes(compressed) {
+    if (typeof DecompressionStream !== "function") throw new Error(t("export.pngUnsupported"));
+    const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > PNG_MAX_JSON_BYTES) { await reader.cancel(); throw new Error(t("export.pngTooLarge")); }
+        chunks.push(value);
+      }
+    } finally { reader.releaseLock(); }
+    const result = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.length; }
+    return result;
+  }
+  function findProjectMetadata(bytes, chunks) {
+    let metadata = null;
+    for (const chunk of chunks) {
+      if (chunk.type !== "iTXt") continue;
+      const data = bytes.subarray(chunk.dataStart, chunk.end - 4);
+      const typeAndData = bytes.subarray(chunk.offset + 4, chunk.end - 4);
+      const expectedCrc = new DataView(bytes.buffer, bytes.byteOffset + chunk.end - 4, 4).getUint32(0);
+      const keywordEnd = data.indexOf(0);
+      if (keywordEnd < 0 || new TextDecoder().decode(data.subarray(0, keywordEnd)) !== PNG_METADATA_KEYWORD) continue;
+      if (pngCrc32(typeAndData) !== expectedCrc) throw new Error(t("import.pngMetadataInvalid"));
+      if (metadata) throw new Error(t("import.pngMetadataInvalid"));
+      let cursor = keywordEnd + 1;
+      if (cursor + 2 > data.length || data[cursor] !== 0 || data[cursor + 1] !== 0)
+        throw new Error(t("import.pngMetadataInvalid"));
+      cursor += 2;
+      const languageEnd = data.indexOf(0, cursor);
+      if (languageEnd < 0) throw new Error(t("import.pngMetadataInvalid"));
+      cursor = languageEnd + 1;
+      const translatedEnd = data.indexOf(0, cursor);
+      if (translatedEnd < 0) throw new Error(t("import.pngMetadataInvalid"));
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(data.subarray(translatedEnd + 1));
+      if (text.length > PNG_MAX_METADATA_BYTES) throw new Error(t("export.pngTooLarge"));
+      metadata = text;
+    }
+    return metadata;
+  }
+  async function projectFromPng(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const chunks = parsePngChunks(bytes);
+    const encoded = findProjectMetadata(bytes, chunks);
+    if (encoded === null) {
+      if (bytes.byteLength > PNG_MAX_IMAGE_IMPORT_BYTES) throw new Error(t("export.pngTooLarge"));
+      return { __projectiumPngImage: true, filename: file.name, dataUrl: `data:image/png;base64,${bytesToBase64(bytes)}` };
+    }
+    if (!encoded.startsWith(PNG_METADATA_PREFIX)) throw new Error(t("import.pngMetadataInvalid"));
+    const compressed = bytesFromBase64(encoded.slice(PNG_METADATA_PREFIX.length));
+    if (compressed.byteLength > PNG_MAX_METADATA_BYTES) throw new Error(t("export.pngTooLarge"));
+    const jsonBytes = await decompressProjectBytes(compressed);
+    const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(jsonBytes));
+    const checked = validateDocument(parsed, { allowOlder: true });
+    if (!checked.ok) throw new Error(checked.message);
+    return normalizeDocument(parsed);
+  }
+  function makeImportedPngNode(dataUrl, filename, position = { x: 80, y: 80 }) {
+    const title = String(filename || "Imported PNG").replace(/\.png$/i, "").slice(0, 160) || "Imported PNG";
+    const size = nodeDimensions("media");
+    return {
+      id: uid("node"), type: "media", category: categoryForType("media"),
+      title, description: "", content: "", icon: iconForType("media"), accentColor: "",
+      width: size.width, height: size.height, x: position.x, y: position.y,
+      url: "", mediaUrl: "", mediaKind: "image", mediaData: dataUrl,
+      pinned: false, collapsed: false, parentGroupId: null, zIndex: doc.nodes.length,
+      createdAt: now(), updatedAt: now(), fields: {}, ports: { inputs: [], outputs: [] },
+    };
+  }
+  async function addProjectMetadataToPng(pngBlob) {
+    if (typeof CompressionStream !== "function") throw new Error(t("export.pngUnsupported"));
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(doc));
+    if (jsonBytes.byteLength > PNG_MAX_JSON_BYTES) throw new Error(t("export.pngTooLarge"));
+    const compressed = new Uint8Array(await new Response(new Blob([jsonBytes]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+    const base64 = bytesToBase64(compressed);
+    const text = new TextEncoder().encode(`${PNG_METADATA_PREFIX}${base64}`);
+    const keyword = new TextEncoder().encode(PNG_METADATA_KEYWORD);
+    const payload = new Uint8Array(keyword.length + 5 + text.length);
+    payload.set(keyword, 0);
+    payload[keyword.length] = 0;
+    payload[keyword.length + 1] = 0;
+    payload[keyword.length + 2] = 0;
+    payload[keyword.length + 3] = 0;
+    payload[keyword.length + 4] = 0;
+    payload.set(text, keyword.length + 5);
+    if (payload.length > PNG_MAX_METADATA_BYTES) throw new Error(t("export.pngTooLarge"));
+    const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+    const chunks = parsePngChunks(pngBytes);
+    const iend = chunks.find((chunk) => chunk.type === "IEND");
+    if (!iend) throw new Error(t("export.pngTooLarge"));
+    const metadataChunk = pngChunk("iTXt", payload);
+    const output = new Uint8Array(pngBytes.length + metadataChunk.length);
+    output.set(pngBytes.subarray(0, iend.offset));
+    output.set(metadataChunk, iend.offset);
+    output.set(pngBytes.subarray(iend.offset), iend.offset + metadataChunk.length);
+    return new Blob([output], { type: "image/png" });
+  }
+  function initializeExportDestinations() {
+    const targets = [
+      ["json", "json", "application/zlib", ".json.deflate"],
+      ["image", "image", "image/png", ".png"],
+      ["png-project", "png-project", "image/png", ".png"],
+      ["markdown", "markdown", "text/markdown", ".md"],
+    ];
+    for (const [key, id, mime, extension] of targets) {
+      const checkbox = $(`#export-replace-${id}`);
+      const button = $(`#export-choose-${id}`);
+      const name = $(`#export-target-name-${id}`);
+      if (!checkbox || !button || !name) continue;
+      if (typeof window.showSaveFilePicker !== "function") {
+        checkbox.disabled = true;
+        button.disabled = true;
+        continue;
+      }
+      checkbox.addEventListener("change", () => {
+        if (!checkbox.checked) {
+          exportTargetHandles.delete(key);
+          name.textContent = t("export.noFileSelected");
+        } else if (!exportTargetHandles.has(key)) checkbox.checked = false;
+      });
+      button.addEventListener("click", async () => {
+        let targetMime = mime;
+        let targetExtension = extension;
+        if (key === "image") {
+          const format = $("#export-image-format").value;
+          targetMime = format === "svg" ? "image/svg+xml" : format === "jpg" ? "image/jpeg" : "image/png";
+          targetExtension = format === "jpg" ? ".jpg" : `.${format}`;
+        }
+        const baseName = `${(doc.meta.workspace || "projectium").replace(/[^\w.-]+/g, "-")}${targetExtension}`;
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: baseName,
+            types: [{ description: "Projectium export", accept: { [targetMime]: [targetExtension] } }],
+          });
+          exportTargetHandles.set(key, handle);
+          checkbox.checked = true;
+          name.textContent = handle.name;
+        } catch (error) {
+          if (error.name !== "AbortError") showToast(error.message || t("export.targetUnavailable"));
+        }
+      });
+    }
+  }
+  async function saveExportBlob(blob, filename, targetKey) {
+    const checkbox = targetKey && $(`#export-replace-${targetKey}`);
+    const handle = checkbox?.checked ? exportTargetHandles.get(targetKey) : null;
+    if (handle) {
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      showToast(t("export.targetSaved").replace("{file}", handle.name));
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function downloadProjectJson(text, filename, targetKey = null) {
     const compressed = await compressJsonText(text);
     const file = compressed
       ? new Blob([compressed], { type: "application/zlib" })
       : new Blob([text], { type: "application/json" });
     const name = compressed ? `${filename}.deflate` : filename;
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(file);
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    await saveExportBlob(file, name, targetKey);
     return Boolean(compressed);
   }
   async function parseProjectFile(file) {
+    if (/\.png$/i.test(file.name || "") || file.type === "image/png")
+      return projectFromPng(file);
     const isHtml =
       /\.html?$/i.test(file.name || "") || file.type === "text/html";
     const isDeflate = /\.deflate$/i.test(file.name || "") || file.type === "application/zlib";
@@ -5604,8 +5840,19 @@ try {
     if (!importDialog.open) importDialog.showModal();
     try {
       const imported = await parseProjectFile(file);
-      stagedImport = { file, document: imported };
-      const details = [
+      const isPngImage = Boolean(imported?.__projectiumPngImage);
+      stagedImport = { file, document: imported, isPngImage };
+      $("#import-mode").disabled = isPngImage;
+      if (isPngImage) $("#import-mode").value = "merge";
+      const imagePreview = $("#import-image-preview");
+      imagePreview.hidden = !isPngImage;
+      imagePreview.src = isPngImage ? imported.dataUrl : "";
+      $("#import-image-note").hidden = !isPngImage;
+      const details = isPngImage ? [
+        ["File type", "PNG image without Projectium metadata"],
+        ["Import action", "Add as an image node to the current canvas"],
+        ["File size", `${(file.size / 1024).toFixed(1)} KiB`],
+      ] : [
         ["Workspace", imported.meta?.workspace || "Untitled"],
         ["Last changed", formatImportDate(imported.meta?.updatedAt || file.lastModified)],
         ["File modified", formatImportDate(file.lastModified)],
@@ -5639,6 +5886,23 @@ try {
     const imported = stagedImport.document;
     try {
       if ($("#import-backup-current").checked) await exportDocument("before-import-backup");
+      if (stagedImport.isPngImage) {
+        const previousCount = doc.nodes.length;
+        addNode("media");
+        const imageNode = doc.nodes.length > previousCount ? doc.nodes.at(-1) : null;
+        if (!imageNode) return;
+        imageNode.title = String(stagedImport.file.name || "Imported PNG").replace(/\.png$/i, "").slice(0, 160) || "Imported PNG";
+        imageNode.mediaKind = "image";
+        imageNode.mediaUrl = "";
+        imageNode.mediaData = imported.dataUrl;
+        imageNode.updatedAt = now();
+        stagedImport = null;
+        await saveNow();
+        render();
+        importDialog.close();
+        showToast("PNG image added to the canvas.");
+        return;
+      }
       if ($("#import-mode").value === "replace") {
         pushUndo();
         doc = imported;
@@ -5886,13 +6150,13 @@ try {
     }
     showToast(t("export.linkCopied"));
   }
-  async function saveManualBackup() {
+  async function saveManualBackup(targetKey = "json") {
     try {
       await saveNow();
       const backup = await WorkspaceStorage.manualExport(activeWorkspaceId, {
         download: false,
       });
-      await downloadProjectJson(backup.json, backup.filename);
+      await downloadProjectJson(backup.json, backup.filename, targetKey);
       lastManualBackupAt = backup.exportedAt;
       await updateStorageStatus();
       showToast(t("storage.backupDownloaded"));
@@ -5969,7 +6233,23 @@ try {
     if (!file) return;
     try {
       const imported = await parseProjectFile(file);
-      if (workspaceFileMode === "open") {
+      if (imported?.__projectiumPngImage) {
+        const title = String(file.name || "Imported PNG").replace(/\.png$/i, "");
+        const imageNode = makeImportedPngNode(imported.dataUrl, file.name, { x: 80, y: 80 });
+        if (workspaceFileMode === "open") {
+          const imageDocument = structuredClone(doc);
+          imageDocument.meta = { ...imageDocument.meta, workspace: title || "Imported PNG", updatedAt: now(), revision: 0 };
+          imageDocument.nodes = [imageNode];
+          imageDocument.edges = [];
+          imageDocument.viewport = { x: 0, y: 0, zoom: 1 };
+          const record = await WorkspaceStorage.saveAs(normalizeDocument(imageDocument), title || "Imported PNG");
+          await activateWorkspace(record.id);
+        } else {
+          const report = mergeDocument({ nodes: [imageNode], edges: [] });
+          if (report.nodes) { saveSoon(); render(); }
+          showToast(t("import.mergeReport").replace("{nodes}", report.nodes).replace("{edges}", report.edges).replace("{skipped}", report.skipped));
+        }
+      } else if (workspaceFileMode === "open") {
         const record = await WorkspaceStorage.saveAs(
           imported,
           imported.meta.workspace || file.name,
@@ -6506,7 +6786,7 @@ try {
     );
     showToast("JSON exportado.");
   }
-  function exportMarkdown() {
+  async function exportMarkdown() {
     const title = String(doc.meta.workspace || "Projectium workspace").replace(
       /[\r\n]+/g,
       " ",
@@ -6655,17 +6935,12 @@ try {
     const blob = new Blob([lines.join("\n")], {
       type: "text/markdown;charset=utf-8",
     });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
     const safeName =
       title
         .toLowerCase()
         .replace(/[^a-z0-9]+/gi, "-")
         .replace(/^-|-$/g, "") || "workspace";
-    link.download = `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.md`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await saveExportBlob(blob, `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.md`, "markdown");
     showToast(t("export.markdownDone"));
   }
   async function exportCanvasImage(options = {}) {
@@ -6973,17 +7248,23 @@ try {
         URL.revokeObjectURL(svgUrl);
       }
     }
-    const link = document.createElement("a");
-    const imageUrl = URL.createObjectURL(blob);
-    link.href = imageUrl;
+    if (options.projectMetadata) {
+      try {
+        await saveNow();
+        blob = await addProjectMetadataToPng(blob);
+      } catch (error) {
+        console.error(error);
+        showToast(error.message || t("export.pngMetadataInvalid"));
+        return;
+      }
+    }
     const safeName =
       (doc.meta.workspace || "workspace")
         .toLowerCase()
         .replace(/[^a-z0-9]+/gi, "-")
         .replace(/^-|-$/g, "") || "workspace";
-    link.download = `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.${format}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
+    const filename = `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.${format}`;
+    await saveExportBlob(blob, filename, options.targetKey || "image");
     showToast(t("export.imageDone").replace("{format}", format.toUpperCase()));
   }
   function mergeDocument(imported) {

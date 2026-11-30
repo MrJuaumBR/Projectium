@@ -596,7 +596,7 @@
           <button id="workspace-open-json" class="button ghost" type="button"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span data-i18n="workspace.openJson">Open Projectium file (JSON or HTML)</span></button>
           <button id="workspace-import-merge" class="button ghost" type="button"><i class="fa-solid fa-code-merge" aria-hidden="true"></i><span data-i18n="workspace.importMerge">Merge a JSON or Projectium HTML file</span></button>
         </div>
-        <input id="workspace-file-input" type="file" accept="application/json,.json,application/zlib,.deflate,text/html,.html,.htm" hidden />
+        <input id="workspace-file-input" type="file" accept="application/json,.json,application/zlib,.deflate,text/html,.html,.htm,image/png,.png" hidden />
         <section id="storage-risk-copy" class="storage-risk-copy" role="note" aria-labelledby="storage-risk-heading">
           <h3 id="storage-risk-heading" data-i18n="storage.riskTitle">Know where your work lives</h3>
           <p data-i18n="storage.riskIntro">Browser-managed workspace data can be removed when site data is cleared, in private browsing, or under storage pressure.</p>
@@ -747,10 +747,10 @@
     </dialog>
     <dialog id="import-dialog" class="modal import-dialog" aria-labelledby="import-title">
       <div class="import-dialog-body"><div class="modal-header"><div><span class="eyebrow">PROJECTIUM</span><h2 id="import-title">Import workspace</h2></div><button id="import-close" class="icon-button" type="button" aria-label="Close import">×</button></div>
-        <p>Select a Projectium JSON/HTML file, or drop it below to preview before importing.</p>
-        <div id="import-dropzone" class="import-dropzone" tabindex="0" role="button" aria-label="Choose or drop a workspace file"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><span>Drop a file here, or</span><button id="import-select-file" class="button ghost" type="button">Choose file</button><small>Projectium .json or .html</small></div>
-        <input id="file-input" type="file" accept="application/json,.json,application/zlib,.deflate,text/html,.html,.htm" hidden />
-        <section id="import-preview" class="import-preview" hidden><h3 id="import-file-name"></h3><dl id="import-file-details"></dl></section>
+        <p>Select a Projectium JSON, HTML, or PNG file, or drop it below to preview before importing.</p>
+        <div id="import-dropzone" class="import-dropzone" tabindex="0" role="button" aria-label="Choose or drop a workspace file"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i><span>Drop a file here, or</span><button id="import-select-file" class="button ghost" type="button">Choose file</button><small>Projectium .json, .html, or .png</small></div>
+        <input id="file-input" type="file" accept="application/json,.json,application/zlib,.deflate,text/html,.html,.htm,image/png,.png" hidden />
+        <section id="import-preview" class="import-preview" hidden><h3 id="import-file-name"></h3><img id="import-image-preview" class="import-image-preview" alt="" hidden><p id="import-image-note" data-i18n="import.pngImageDescription" hidden>This PNG has no Projectium project metadata. Confirm to add it to the canvas as an image node.</p><dl id="import-file-details"></dl></section>
         <label class="import-check-row"><input id="import-backup-current" type="checkbox" checked><span>Download a backup of the current workspace before importing</span></label>
         <label for="import-mode">Import action</label><select id="import-mode"><option value="replace">Replace current workspace</option><option value="merge">Merge into current workspace</option></select>
         <p id="import-error" class="import-error" role="alert" hidden></p>
@@ -784,10 +784,12 @@
         <div class="export-tabs" role="tablist" aria-label="Export format">
           <button id="export-tab-json" class="export-tab active" type="button" role="tab" aria-selected="true" aria-controls="export-panel-json" data-export-tab="json" data-i18n="export.jsonTab">Export JSON</button>
           <button id="export-tab-image" class="export-tab" type="button" role="tab" aria-selected="false" aria-controls="export-panel-image" data-export-tab="image" data-i18n="export.imageTab">Export image</button>
+          <button id="export-tab-png-project" class="export-tab" type="button" role="tab" aria-selected="false" aria-controls="export-panel-png-project" data-export-tab="png-project" data-i18n="export.pngProjectTab">PNG + Project</button>
           <button id="export-tab-markdown" class="export-tab" type="button" role="tab" aria-selected="false" aria-controls="export-panel-markdown" data-export-tab="markdown" data-i18n="export.markdownTab">Export Markdown</button>
         </div>
         <section id="export-panel-json" class="export-panel" role="tabpanel" aria-labelledby="export-tab-json">
           <p data-i18n="export.jsonDescription">Download the editable Projectium workspace file.</p>
+          <div class="export-destination" data-export-destination="json"><label><input id="export-replace-json" type="checkbox"><span data-i18n="export.replaceFile">Replace selected file</span></label><button id="export-choose-json" class="button ghost" type="button" data-i18n="export.chooseFile">Choose file…</button><span id="export-target-name-json" class="field-hint" data-i18n="export.noFileSelected">No file selected</span></div>
           <div class="modal-actions"><button id="export-json-button" class="button primary" type="button" data-i18n="export.jsonDownload">Download project JSON</button><button id="export-html-button" class="button ghost" type="button" data-i18n="export.launcherDownload">Download self-opening HTML</button><button id="export-link-button" class="button ghost" type="button" data-i18n="export.linkButton">Copy share link</button></div>
           <p class="field-hint" data-i18n="export.launcherHint">The HTML contains a verifiable Projectium workspace and can be reopened from Projectium. It also opens the project in the published app.</p>
           <p class="field-hint" data-i18n="export.linkHint">The link contains the workspace data. Anyone with the link can view and import a copy.</p>
@@ -807,10 +809,17 @@
               <option value="jpg">JPG</option>
             </select>
           </label>
+          <div class="export-destination" data-export-destination="image"><label><input id="export-replace-image" type="checkbox"><span data-i18n="export.replaceFile">Replace selected file</span></label><button id="export-choose-image" class="button ghost" type="button" data-i18n="export.chooseFile">Choose file…</button><span id="export-target-name-image" class="field-hint" data-i18n="export.noFileSelected">No file selected</span></div>
           <div class="modal-actions"><button id="export-image-download" class="button primary" type="button" data-i18n="export.imageTab">Export image</button></div>
+        </section>
+        <section id="export-panel-png-project" class="export-panel" role="tabpanel" aria-labelledby="export-tab-png-project" hidden>
+          <p data-i18n="export.pngProjectDescription">Export a standard PNG with the complete editable workspace embedded in versioned Projectium metadata. The PNG image pixels are preserved; importing the file restores the project.</p>
+          <div class="export-destination" data-export-destination="png-project"><label><input id="export-replace-png-project" type="checkbox"><span data-i18n="export.replaceFile">Replace selected file</span></label><button id="export-choose-png-project" class="button ghost" type="button" data-i18n="export.chooseFile">Choose file…</button><span id="export-target-name-png-project" class="field-hint" data-i18n="export.noFileSelected">No file selected</span></div>
+          <div class="modal-actions"><button id="export-png-project-download" class="button primary" type="button" data-i18n="export.pngProjectDownload">Export PNG with project</button></div>
         </section>
         <section id="export-panel-markdown" class="export-panel" role="tabpanel" aria-labelledby="export-tab-markdown" hidden>
           <p data-i18n="export.markdownDescription">Download a structured Markdown guide to the canvas, nodes, and relationships.</p>
+          <div class="export-destination" data-export-destination="markdown"><label><input id="export-replace-markdown" type="checkbox"><span data-i18n="export.replaceFile">Replace selected file</span></label><button id="export-choose-markdown" class="button ghost" type="button" data-i18n="export.chooseFile">Choose file…</button><span id="export-target-name-markdown" class="field-hint" data-i18n="export.noFileSelected">No file selected</span></div>
           <div class="modal-actions"><button id="export-markdown-button" class="button primary" type="button" data-i18n="export.markdownDownload">Download Markdown</button></div>
         </section>
       </div>
