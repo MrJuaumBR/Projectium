@@ -16,7 +16,7 @@ const zlib = require('node:zlib');
 const fs = require('node:fs');
 
 const REMOTE_URL = process.env.PROJECTIUM_URL ||
-  "https://raw.githubusercontent.com/MrJuaumBR/Projectium-library/refs/heads/main/projects/Gear-Modular-System/Gear-Modular-System-2026-11-30T01-15-40-943Z.projectium.json";
+  "https://raw.githubusercontent.com/MrJuaumBR/Projectium-library/refs/heads/main/projects/Gear-Modular-System/Gear-Modular-System-2026-12-01T14-07-53-409Z.projectium.json.deflate";
 
 // ---------- BOS helpers ----------
 
@@ -96,12 +96,15 @@ function collectSchema(x, schemaMap, schemaKeys) {
 }
 
 async function loadJSON(url) {
+  const isDeflate = /\.deflate(?:$|[?#])/i.test(url);
   if (url.startsWith('http')) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
-    return await r.json();
+    const payload = Buffer.from(await r.arrayBuffer());
+    return JSON.parse((isDeflate ? zlib.inflateSync(payload) : payload).toString('utf8'));
   }
-  return JSON.parse(fs.readFileSync(url, 'utf8'));
+  const payload = fs.readFileSync(url);
+  return JSON.parse((isDeflate ? zlib.inflateSync(payload) : payload).toString('utf8'));
 }
 
 function dictDeflate(data, zdict) {
@@ -175,6 +178,7 @@ test('loads remote projectium JSON', async () => {
   const s = await dataPromise;
   assert.ok(s.obj, 'obj should be loaded');
   assert.ok(s.tamJson > 0, 'JSON should not be empty');
+  assert.match(REMOTE_URL, /\.deflate(?:$|[?#])/i, 'default source should be a Deflate file');
   console.log(`original JSON (minified): ${s.tamJson.toLocaleString()} bytes`);
 });
 

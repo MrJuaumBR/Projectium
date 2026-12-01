@@ -1,4 +1,4 @@
-const CACHE_NAME = "projectium-shell-v21";
+const CACHE_NAME = "projectium-shell-v23";
 const APP_SHELL_FILES = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const APP_SHELL_FILES = [
   "./static/css/app-components.css",
   "./static/css/themes.css",
   "./static/js/app.js",
+  "./static/js/projectium-compression.js",
   "./static/js/theme.js",
   "./static/js/projectium-core.js",
   "./static/js/workspace-storage.js",

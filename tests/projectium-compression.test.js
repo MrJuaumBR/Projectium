@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import zlib from "node:zlib";
 import { decodeBOS, encodeBOS } from "../static/js/projectium-compression.js";
 
 const sample = {
@@ -23,4 +24,11 @@ test("BOS uses a stable payload for equivalent object key order", () => {
   const first = encodeBOS({ b: 2, a: 1, nested: { y: true, x: null } });
   const second = encodeBOS({ nested: { x: null, y: true }, a: 1, b: 2 });
   assert.deepEqual(first, second);
+});
+
+test("a Deflate file payload can be inflated before BOS processing", () => {
+  const json = JSON.stringify(sample);
+  const deflated = zlib.deflateSync(Buffer.from(json, "utf8"));
+  const restored = JSON.parse(zlib.inflateSync(deflated).toString("utf8"));
+  assert.deepEqual(decodeBOS(encodeBOS(restored)), sample);
 });

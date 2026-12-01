@@ -1,135 +1,128 @@
-import json
-import zlib
 import base64
+import json
+import struct
 import urllib.request
+import zlib
 from collections import OrderedDict
 
-# URL = "https://raw.githubusercontent.com/MrJuaumBR/Projectium/main/examples/projectium-demo.json"
-URL = "https://raw.githubusercontent.com/MrJuaumBR/Projectium-library/refs/heads/main/projects/Gear-Modular-System/Gear-Modular-System-2026-11-30T01-15-40-943Z.projectium.json"
-# URL = "projectium-demo.json"
+# Use a raw GitHub URL. The loader also accepts a local .deflate path.
+URL = "https://raw.githubusercontent.com/MrJuaumBR/Projectium-library/refs/heads/main/projects/Gear-Modular-System/Gear-Modular-System-2026-12-01T14-07-53-409Z.projectium.json.deflate"
 
-if URL.startswith("http"):
-    with urllib.request.urlopen(URL) as r:
-        obj = json.loads(r.read().decode("utf-8"))
-else:
-    with open(URL, "r", encoding="utf-8") as f:
-        obj = json.load(f)
 
+def load_projectium(source):
+    is_remote = source.startswith(("http://", "https://"))
+    if is_remote:
+        with urllib.request.urlopen(source) as response:
+            payload = response.read()
+    else:
+        with open(source, "rb") as file:
+            payload = file.read()
+
+    if source.lower().endswith(".deflate"):
+        payload = zlib.decompress(payload)
+    return json.loads(payload.decode("utf-8"))
+
+
+obj = load_projectium(URL)
 raw_json = json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 tam_json = len(raw_json)
 
-schema_map = OrderedDict()   # frozenset(keys) -> id
-next_schema_id = 0
+schema_map = OrderedDict()
 
-def collect_schem(x):
-    global next_schema_id
-    if isinstance(x, dict):
-        sig = frozenset(x.keys())
-        if sig not in schema_map:
-            schema_map[sig] = next_schema_id
-            next_schema_id += 1
-        for v in x.values():
-            collect_schem(v)
-    elif isinstance(x, list):
-        for item in x:
+
+def collect_schem(value):
+    if isinstance(value, dict):
+        signature = frozenset(value.keys())
+        if signature not in schema_map:
+            schema_map[signature] = len(schema_map)
+        for child in value.values():
+            collect_schem(child)
+    elif isinstance(value, list):
+        for item in value:
             collect_schem(item)
+
 
 collect_schem(obj)
 print(f"Schemas found: {len(schema_map)}")
-for sig, sid in schema_map.items():
-    print(f"  ID {sid:3d} -> {sorted(sig)}")
+for signature, schema_id in schema_map.items():
+    print(f"  ID {schema_id:3d} -> {sorted(signature)}")
 
-def varint_unsigned(n):
-    out = bytearray()
+
+def varint_unsigned(number):
+    output = bytearray()
     while True:
-        b = n & 0x7F
-        n >>= 7
-        if n:
-            out.append(b | 0x80)
+        byte = number & 0x7F
+        number >>= 7
+        if number:
+            output.append(byte | 0x80)
         else:
-            out.append(b)
-            return bytes(out)
+            output.append(byte)
+            return bytes(output)
 
-def zigzag(n):
-    if n >= 0:
-        return n << 1
-    else:
-        return (-n << 1) - 1
 
-def varint_int(n):
-    return varint_unsigned(zigzag(n))
+def zigzag(number):
+    return number << 1 if number >= 0 else (-number << 1) - 1
 
-# Type tags:
-# 0x00 null
-# 0x01 false
-# 0x02 true
-# 0x03 int (zigzag varint)
-# 0x04 float (8 bytes little-endian double)
-# 0x05 string (varint len + UTF-8)
-# 0x06 array (varint len + elementos)
-# 0x07 object (varint schema_id + valores na ordem do schema)
 
-def bos_serialize(x):
-    buf = bytearray()
-    _bos_write(x, buf)
-    return bytes(buf)
+def varint_int(number):
+    return varint_unsigned(zigzag(number))
 
-def _bos_write(x, buf):
-    if x is None:
-        buf.append(0x00)
-    elif x is False:
-        buf.append(0x01)
-    elif x is True:
-        buf.append(0x02)
-    elif isinstance(x, int):
-        buf.append(0x03)
-        buf.extend(varint_int(x))
-    elif isinstance(x, float):
-        buf.append(0x04)
-        buf.extend(struct.pack("<d", x))  # double 8 bytes
-    elif isinstance(x, str):
-        data = x.encode("utf-8")
-        buf.append(0x05)
-        buf.extend(varint_unsigned(len(data)))
-        buf.extend(data)
-    elif isinstance(x, list):
-        buf.append(0x06)
-        buf.extend(varint_unsigned(len(x)))
-        for item in x:
-            _bos_write(item, buf)
-    elif isinstance(x, dict):
-        sig = frozenset(x.keys())
-        sid = schema_map[sig]
-        buf.append(0x07)
-        buf.extend(varint_unsigned(sid))
-        for k in sorted(x.keys()):
-            _bos_write(x[k], buf)
-    else:
-        raise TypeError(f"Tipo não suportado: {type(x)}")
 
-import struct
+def bos_serialize(value):
+    buffer = bytearray()
 
-bos_bytes = bos_serialize(obj)
-tam_bos = len(bos_bytes)
+    def write(item):
+        if item is None:
+            buffer.append(0x00)
+        elif item is False:
+            buffer.append(0x01)
+        elif item is True:
+            buffer.append(0x02)
+        elif isinstance(item, int):
+            buffer.append(0x03)
+            buffer.extend(varint_int(item))
+        elif isinstance(item, float):
+            buffer.append(0x04)
+            buffer.extend(struct.pack("<d", item))
+        elif isinstance(item, str):
+            data = item.encode("utf-8")
+            buffer.append(0x05)
+            buffer.extend(varint_unsigned(len(data)))
+            buffer.extend(data)
+        elif isinstance(item, list):
+            buffer.append(0x06)
+            buffer.extend(varint_unsigned(len(item)))
+            for child in item:
+                write(child)
+        elif isinstance(item, dict):
+            keys = sorted(item.keys())
+            schema_id = schema_map[frozenset(keys)]
+            buffer.append(0x07)
+            buffer.extend(varint_unsigned(schema_id))
+            for key in keys:
+                write(item[key])
+        else:
+            raise TypeError(f"Tipo não suportado: {type(item)}")
 
-def deflate(data):
-    return zlib.compress(data, level=9)
+    write(value)
+    return bytes(buffer)
+
 
 def b64url(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
+
 def hex_str(data):
     return data.hex()
 
-def_json = deflate(raw_json)
+
+bos_bytes = bos_serialize(obj)
+tam_bos = len(bos_bytes)
+def_json = zlib.compress(raw_json, level=9)
+def_bos = zlib.compress(bos_bytes, level=9)
 final_a = b64url(def_json)
-
-def_bos = deflate(bos_bytes)
 final_b = b64url(def_bos)
-
 final_c = hex_str(def_bos)
-
-
 final_d = hex_str(def_json)
 
 print("\n" + "=" * 90)
@@ -144,33 +137,21 @@ print(f"{'C) JSON -> BOS -> Deflate -> Hex':<50} {len(final_c):>15,} chars")
 print(f"{'D) JSON -> Deflate -> Hex':<50} {len(final_d):>15,} chars")
 print("=" * 90)
 
-
 print("\nReduction relative to original JSON:")
-for nome, tam in [
+for name, size in [
     ("A) Deflate + Base64", len(final_a)),
     ("B) BOS + Deflate + Base64", len(final_b)),
     ("C) BOS + Deflate + Hex", len(final_c)),
     ("D) Deflate + Hex", len(final_d)),
 ]:
-    print(f"  {nome:<30} {100 * tam / tam_json:6.2f}% of original JSON ({tam:,} chars)")
-
+    print(f"  {name:<30} {100 * size / tam_json:6.2f}% of original JSON ({size:,} chars)")
 
 schema_dict = b"|".join(
-    ",".join(sorted(sig)).encode("utf-8") for sig in schema_map.keys()
-)
-
-schema_dict = schema_dict[:32768]
-
-def dict_deflate(data, zdict):
-    c = zlib.compressobj(
-        9, zlib.DEFLATED, -15, 9,
-        zlib.Z_DEFAULT_STRATEGY, zdict
-    )
-    return c.compress(data) + c.flush()
-
+    ",".join(sorted(signature)).encode("utf-8") for signature in schema_map.keys()
+)[:32768]
 try:
-    def_dict = dict_deflate(raw_json, schema_dict)
-    final_e = b64url(def_dict)
-    print(f"\nE) JSON -> Deflate(dict=schema) -> Base64: {len(final_e):,} chars")
-except Exception as e:
-    print(f"\nE) Deflate with dictionary failed: {e}")
+    compressor = zlib.compressobj(9, zlib.DEFLATED, -15, 9, zlib.Z_DEFAULT_STRATEGY, schema_dict)
+    def_dict = compressor.compress(raw_json) + compressor.flush()
+    print(f"\nE) JSON -> Deflate(dict=schema) -> Base64: {len(b64url(def_dict)):,} chars")
+except Exception as error:
+    print(f"\nE) Deflate with dictionary failed: {error}")

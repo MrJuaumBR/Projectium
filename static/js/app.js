@@ -14,7 +14,7 @@ import { getURLCharacterLimit } from "./utils.js";
 const PROJECT_DATA = {
   name: "Projectium", // Name, stays unchanged since its the project name
   version: 3, // project version
-  revision: 3, // version revision, used to know when a bug is fixed, so it increases by one per small update
+  revision: 4, // version revision, used to know when a bug is fixed, so it increases by one per small update
 };
 
 const ProjectiumCore = globalThis.ProjectiumCore;
@@ -5475,15 +5475,52 @@ try {
   $("#export-close").addEventListener("click", () =>
     $("#export-dialog").close(),
   );
-  $("#export-json-button").addEventListener("click", () => saveManualBackup("json"));
-  $("#export-html-button").addEventListener("click", () =>
-    downloadProjectLauncher(doc).catch((error) => showToast(error.message)),
-  );
+  function projectExportKey() {
+    return $("#export-project-format").value;
+  }
+  function updateProjectTargetNameVisibility() {
+    const key = projectExportKey();
+    for (const format of ["json", "png-project", "html"]) {
+      const element = $(`#export-target-name-${format}`);
+      if (element) element.hidden = format !== key;
+    }
+  }
+  function exportProjectSelection(overwrite = false) {
+    const key = projectExportKey();
+    if (key === "html") {
+      const action = () => downloadProjectLauncher(doc, { targetKey: key, overwrite });
+      if (overwrite) return overwriteExport(key, action);
+      $("#export-dialog").close();
+      return action().catch((error) => showToast(error.message));
+    }
+    if (key === "png-project") {
+      const action = () => exportCanvasImage({ format: "png", projectMetadata: true, targetKey: key, overwrite });
+      if (overwrite) return overwriteExport(key, action);
+      $("#export-dialog").close();
+      return action().catch((error) => showToast(error.message));
+    }
+    return saveManualBackup(key, { overwrite });
+  }
+  $("#export-project-download").addEventListener("click", () => exportProjectSelection(false));
+  $("#export-overwrite-project").addEventListener("click", () => exportProjectSelection(true));
+  $("#export-select-overwrite-project").addEventListener("click", () => selectExportTarget(projectExportKey()));
+  $("#export-project-format").addEventListener("change", () => {
+    exportTargetHandles.delete("json");
+    exportTargetHandles.delete("png-project");
+    exportTargetHandles.delete("html");
+    $("#export-target-name-json").textContent = t("export.noFileSelected");
+    $("#export-target-name-png-project").textContent = t("export.noFileSelected");
+    $("#export-target-name-html").textContent = t("export.noFileSelected");
+    updateProjectTargetNameVisibility();
+  });
   $("#export-link-button").addEventListener("click", () =>
     copyProjectShareLink(doc),
   );
   $("#export-markdown-button").addEventListener("click", () =>
-    exportMarkdown().catch((error) => showToast(error.message)),
+    exportMarkdown({ overwrite: false }).catch((error) => showToast(error.message)),
+  );
+  $("#export-overwrite-markdown").addEventListener("click", () =>
+    overwriteExport("markdown", () => exportMarkdown({ overwrite: true })),
   );
   $("#export-image-download").addEventListener("click", () => {
     const dialog = $("#export-dialog");
@@ -5492,16 +5529,15 @@ try {
       hideBlocked: $("#export-hide-blocked").checked,
       hideDone: $("#export-hide-done").checked,
       format: $("#export-image-format").value,
-      targetKey: "image",
+      targetKey: "image", overwrite: false,
     };
     dialog.close();
     exportCanvasImage(options).catch((error) => showToast(error.message));
   });
-  $("#export-png-project-download").addEventListener("click", () => {
-    $("#export-dialog").close();
-    exportCanvasImage({ format: "png", projectMetadata: true, targetKey: "png-project" })
-      .catch((error) => showToast(error.message));
-  });
+  $("#export-overwrite-image").addEventListener("click", () => overwriteExport("image", () => {
+    const options = { hideNextUp: $("#export-hide-next").checked, hideBlocked: $("#export-hide-blocked").checked, hideDone: $("#export-hide-done").checked, format: $("#export-image-format").value, targetKey: "image", overwrite: true };
+    return exportCanvasImage(options);
+  }));
   initializeExportDestinations();
   $("#banner-export").addEventListener("click", () => saveManualBackup("json"));
   $("#banner-close").addEventListener(
@@ -5690,59 +5726,61 @@ try {
     output.set(pngBytes.subarray(iend.offset), iend.offset + metadataChunk.length);
     return new Blob([output], { type: "image/png" });
   }
+  async function selectExportTarget(key) {
+    const config = {
+      json: ["application/zlib", ".deflate"], html: ["text/html", ".html"], image: ["image/png", ".png"],
+      "png-project": ["image/png", ".png"], markdown: ["text/markdown", ".md"],
+    }[key];
+    if (!config || typeof window.showOpenFilePicker !== "function") {
+      showToast(t("export.targetUnavailable")); return;
+    }
+    try {
+      const format = key === "image" ? $("#export-image-format").value : null;
+      const mime = format === "svg" ? "image/svg+xml" : format === "jpg" ? "image/jpeg" : config[0];
+      const extension = format === "jpg" ? ".jpg" : format ? `.${format}` : config[1];
+      const [handle] = await window.showOpenFilePicker({ multiple: false, types: [{ description: "Existing Projectium export", accept: { [mime]: [extension] } }] });
+      exportTargetHandles.set(key, handle);
+      const name = $(`#export-target-name-${key}`);
+      if (name) name.textContent = handle.name;
+      updateProjectTargetNameVisibility();
+    } catch (error) {
+      if (error.name !== "AbortError") showToast(error.message || t("export.targetUnavailable"));
+    }
+  }
+  async function overwriteExport(key, action) {
+    if (!exportTargetHandles.has(key)) {
+      showToast("Select an existing file before overwriting.");
+      return;
+    }
+    try {
+      $("#export-dialog").close();
+      await action();
+    } catch (error) {
+      showToast(error.message || t("export.targetUnavailable"));
+    } finally {
+      exportTargetHandles.delete(key);
+      const name = $(`#export-target-name-${key}`);
+      if (name) name.textContent = t("export.noFileSelected");
+    }
+  }
   function initializeExportDestinations() {
     const targets = [
       ["json", "json", "application/zlib", ".json.deflate"],
+      ["html", "html", "text/html", ".html"],
       ["image", "image", "image/png", ".png"],
       ["png-project", "png-project", "image/png", ".png"],
       ["markdown", "markdown", "text/markdown", ".md"],
     ];
     for (const [key, id, mime, extension] of targets) {
-      const checkbox = $(`#export-replace-${id}`);
-      const button = $(`#export-choose-${id}`);
-      const name = $(`#export-target-name-${id}`);
-      if (!checkbox || !button || !name) continue;
-      if (typeof window.showOpenFilePicker !== "function" && typeof window.showSaveFilePicker !== "function") {
-        checkbox.disabled = true;
-        button.disabled = true;
-        continue;
-      }
-      checkbox.addEventListener("change", () => {
-        if (!checkbox.checked) {
-          exportTargetHandles.delete(key);
-          name.textContent = t("export.noFileSelected");
-        } else if (!exportTargetHandles.has(key)) checkbox.checked = false;
-      });
-      button.addEventListener("click", async () => {
-        let targetMime = mime;
-        let targetExtension = extension;
-        if (key === "image") {
-          const format = $("#export-image-format").value;
-          targetMime = format === "svg" ? "image/svg+xml" : format === "jpg" ? "image/jpeg" : "image/png";
-          targetExtension = format === "jpg" ? ".jpg" : `.${format}`;
-        }
-        const baseName = `${(doc.meta.workspace || "projectium").replace(/[^\w.-]+/g, "-")}${targetExtension}`;
-        try {
-          const picker = window.showOpenFilePicker || window.showSaveFilePicker;
-          const options = {
-            multiple: false,
-            types: [{ description: "Projectium export", accept: { [targetMime]: [targetExtension] } }],
-          };
-          if (picker === window.showSaveFilePicker) options.suggestedName = baseName;
-          const picked = await picker.call(window, options);
-          const handle = Array.isArray(picked) ? picked[0] : picked;
-          exportTargetHandles.set(key, handle);
-          checkbox.checked = true;
-          name.textContent = handle.name;
-        } catch (error) {
-          if (error.name !== "AbortError") showToast(error.message || t("export.targetUnavailable"));
-        }
-      });
+      const overwriteButton = $(`#export-overwrite-${id}`);
+      const selectButton = $(`#export-select-overwrite-${id}`);
+      if (!overwriteButton || !selectButton) continue;
+      selectButton.addEventListener("click", () => selectExportTarget(key));
+      if (typeof window.showOpenFilePicker !== "function") { selectButton.disabled = true; overwriteButton.disabled = true; }
     }
   }
-  async function saveExportBlob(blob, filename, targetKey) {
-    const checkbox = targetKey && $(`#export-replace-${targetKey}`);
-    const handle = exportTargetHandles.get(targetKey) || (checkbox?.checked ? exportTargetHandles.get(targetKey) : null);
+  async function saveExportBlob(blob, filename, targetKey, { overwrite = false } = {}) {
+    const handle = overwrite ? exportTargetHandles.get(targetKey) : null;
     if (handle) {
       const writable = await handle.createWritable();
       await writable.write(blob);
@@ -5757,13 +5795,13 @@ try {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  async function downloadProjectJson(text, filename, targetKey = null) {
+  async function downloadProjectJson(text, filename, targetKey = null, options = {}) {
     const compressed = await compressJsonText(text);
     const file = compressed
       ? new Blob([compressed], { type: "application/zlib" })
       : new Blob([text], { type: "application/json" });
     const name = compressed ? `${filename}.deflate` : filename;
-    await saveExportBlob(file, name, targetKey);
+    await saveExportBlob(file, name, targetKey, options);
     return Boolean(compressed);
   }
   async function parseProjectFile(file) {
@@ -6045,7 +6083,7 @@ try {
       }
     }
   }
-  async function downloadProjectLauncher(projectData) {
+  async function downloadProjectLauncher(projectData, { targetKey = null, overwrite = false } = {}) {
     const workspaceName = String(
       projectData.meta?.workspace || "Projectium workspace",
     );
@@ -6126,13 +6164,7 @@ try {
 </html>`;
 
     const blob = new Blob([html], { type: "text/html" });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    await saveExportBlob(blob, fileName, targetKey, { overwrite });
     showToast(t("export.launcherDone"));
   }
   async function copyProjectShareLink(projectData) {
@@ -6164,13 +6196,13 @@ try {
     }
     showToast(t("export.linkCopied"));
   }
-  async function saveManualBackup(targetKey = "json") {
+  async function saveManualBackup(targetKey = "json", { overwrite = false } = {}) {
     try {
       await saveNow();
       const backup = await WorkspaceStorage.manualExport(activeWorkspaceId, {
         download: false,
       });
-      await downloadProjectJson(backup.json, backup.filename, targetKey);
+      await downloadProjectJson(backup.json, backup.filename, targetKey, { overwrite });
       lastManualBackupAt = backup.exportedAt;
       await updateStorageStatus();
       showToast(t("storage.backupDownloaded"));
@@ -6766,11 +6798,21 @@ try {
     libraryStatus.textContent = `${entries.length} flowchart${entries.length===1?"":"s"} available`;
     entries.forEach((entry) => { const button=document.createElement("button"); button.type="button"; button.className="library-item"; button.setAttribute("aria-pressed", String(entry === selectedLibraryEntry)); const title=document.createElement("strong"); title.textContent=entry.name||entry.title||entry.meta?.workspace||"Untitled flowchart"; const desc=document.createElement("small"); desc.textContent=entry.description||entry.category||`${(entry.nodes||entry.workspace?.nodes||[]).length} nodes`; button.append(title,desc); button.addEventListener("click",()=>{ selectedLibraryEntry=entry; renderLibraryList(); }); libraryList.append(button); });
   }
+  function isDeflateLibraryResource(url, response = null) {
+    try { if (/\.deflate(?:$|[?#])/i.test(new URL(url, LIBRARY_URL).pathname)) return true; } catch { /* use MIME below */ }
+    return /(?:application\/zlib|application\/deflate|application\/x-deflate)/i.test(response?.headers?.get("content-type") || "");
+  }
+  async function readLibraryResponse(response, url) {
+    if (isDeflateLibraryResource(url, response)) {
+      return JSON.parse(await decompressJsonBytes(new Uint8Array(await response.arrayBuffer())));
+    }
+    return response.json();
+  }
   async function loadLibraryEntry(entry) {
     try {
       let data = entry.workspace || entry.document || entry.project || entry;
       const url = typeof entry === "string" ? entry : entry.url || entry.download || entry.rawUrl;
-      if (url) { const response=await fetch(new URL(url,LIBRARY_URL)); if(!response.ok) throw new Error(`HTTP ${response.status}`); data=await response.json(); }
+      if (url) { const response=await fetch(new URL(url,LIBRARY_URL)); if(!response.ok) throw new Error(`HTTP ${response.status}`); data=await readLibraryResponse(response, url); }
       if (typeof data === "string") data=JSON.parse(data);
       if (!data || !Array.isArray(data.nodes)) throw new Error("This library record does not contain a workspace.");
       const normalized = normalizeDocument(data);
@@ -6799,7 +6841,7 @@ try {
     );
     showToast("JSON exportado.");
   }
-  async function exportMarkdown() {
+  async function exportMarkdown({ overwrite = false } = {}) {
     const title = String(doc.meta.workspace || "Projectium workspace").replace(
       /[\r\n]+/g,
       " ",
@@ -6953,7 +6995,7 @@ try {
         .toLowerCase()
         .replace(/[^a-z0-9]+/gi, "-")
         .replace(/^-|-$/g, "") || "workspace";
-    await saveExportBlob(blob, `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.md`, "markdown");
+    await saveExportBlob(blob, `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.md`, "markdown", { overwrite });
     showToast(t("export.markdownDone"));
   }
   async function exportCanvasImage(options = {}) {
@@ -7277,7 +7319,7 @@ try {
         .replace(/[^a-z0-9]+/gi, "-")
         .replace(/^-|-$/g, "") || "workspace";
     const filename = `${safeName}-canvas-${new Date().toISOString().slice(0, 10)}.${format}`;
-    await saveExportBlob(blob, filename, options.targetKey || "image");
+    await saveExportBlob(blob, filename, options.targetKey || "image", { overwrite: options.overwrite === true });
     showToast(t("export.imageDone").replace("{format}", format.toUpperCase()));
   }
   function mergeDocument(imported) {

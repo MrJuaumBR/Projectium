@@ -36,19 +36,19 @@ On the **Old** Compress method for the JSON and URLs we used a system of:
 > New
 
 On the **New** One we use a *Binary Object Serialization* to cut off some unecessairy syntax.
-``JSON -> BOS -> Deflate -> Base64 Encode -> Parameter URL``
-``Parameter URL -> Base64 Decode -> Inflate -> BOS -> JSON``
+``JSON -> MAGIC + schema table + BOS data -> Deflate -> Base64 Encode -> Parameter URL``
+``Parameter URL -> Base64 Decode -> Inflate -> MAGIC + schema table + BOS data -> JSON``
 
 > Results
 
 The results aren't nearly what we expected, we was thinking on a cut of at least ``5.7`` times minus chars.
-But we got on a real test a reduction of less than ``4%``.
+But we got on a real test a reduction of less than ``5%``.
 
 ```
 25271(BOS + Deflate + Base64)
 26353(JSON + Deflate + Base64)
 
-4.28% Reduction (1264 Characters)
+4,11% Reduction (1.082 Characters)
 ```
 
 ## Workspace storage and recovery
