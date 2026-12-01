@@ -26,6 +26,31 @@ Media nodes support direct image, video, audio, and link previews, as well as we
 
 Connections can be `depends` or `relates`. Dependency cycles are prevented. Expanded groups allow connections to pass through their transparent interior, with routes kept clear of the group header; collapsed groups use their visible boundary for external connections. Wires render below nodes. The app also includes dark and light modes, skins, accent palettes, and JSON, SVG, PNG, JPG, and Markdown exports. JSON backups and share URLs use the browser's native `CompressionStream("deflate")` when available; compressed backup downloads use the `.json.deflate` suffix and can be imported directly. Self-opening HTML exports compress their embedded workspace too. Older uncompressed JSON files, HTML exports, and `#project=` links remain supported. Image exports include type-specific content for Media, Code, Datetime, Contacts, Todo, Task, and Chart nodes. The Library button searches and imports public flowcharts from the Projectium library; choose whether to replace the canvas or merge into the active workspace. Ctrl/Cmd+E opens Export and Ctrl/Cmd+I opens the file importer. A responsive top bar, touch-friendly dialogs, and compact mobile layouts support phones and tablets.
 
+### Compression Methods
+> Old
+
+On the **Old** Compress method for the JSON and URLs we used a system of:
+``JSON -> Deflate -> Base64 Encode -> Parameter URL(If a share Link or HTML)``
+``Parameter URL -> Base64 Decode -> Inflate -> JSON``
+
+> New
+
+On the **New** One we use a *Binary Object Serialization* to cut off some unecessairy syntax.
+``JSON -> BOS -> Deflate -> Base64 Encode -> Parameter URL``
+``Parameter URL -> Base64 Decode -> Inflate -> BOS -> JSON``
+
+> Results
+
+The results aren't nearly what we expected, we was thinking on a cut of at least ``5.7`` times minus chars.
+But we got on a real test a reduction of less than ``4%``.
+
+```
+25271(BOS + Deflate + Base64)
+26353(JSON + Deflate + Base64)
+
+4.28% Reduction (1264 Characters)
+```
+
 ## Workspace storage and recovery
 
 Projectium opens a workspace picker for continuing a workspace, creating a browser-only or file-linked workspace, opening a JSON file as a separate workspace, or importing and merging JSON. The active document is saved in IndexedDB; OPFS can mirror the document where available. The app keeps limited recovery snapshots and coordinates same-workspace tabs. Linked-file writes depend on browser support and permission. A newer linked-file revision is not silently overwritten.

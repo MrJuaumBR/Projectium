@@ -8,12 +8,13 @@ import {
 } from "./theme.js";
 import * as WorkspaceStorage from "./workspace-storage.js";
 import "./projectium-core.js";
+import { compressBOS, decompressBOS, deflateBytes, inflateBytes } from "./projectium-compression.js";
 import { getURLCharacterLimit } from "./utils.js";
 
 const PROJECT_DATA = {
   name: "Projectium", // Name, stays unchanged since its the project name
   version: 3, // project version
-  revision: 2, // version revision, used to know when a bug is fixed, so it increases by one per small update
+  revision: 3, // version revision, used to know when a bug is fixed, so it increases by one per small update
 };
 
 const ProjectiumCore = globalThis.ProjectiumCore;
@@ -361,6 +362,17 @@ try {
       translations = await response.json();
       applyLocale();
       applyPanelPreferences();
+      if (storageBootstrap && !activeWorkspaceRecord) {
+        try {
+          activeWorkspaceRecord = await WorkspaceStorage.save(doc, {
+            id: activeWorkspaceId,
+            name: doc.meta.workspace || "Meu projeto",
+          });
+        } catch (error) {
+          console.warn("Could not initialize the default workspace record", error);
+        }
+      }
+      $("#workspace-name").value = doc.meta.workspace || "Meu projeto";
       render();
       if (selectedId) updateInspector();
       $("#loading-skeleton")?.remove();
@@ -5512,17 +5524,10 @@ try {
     return bytes;
   }
   async function compressJsonText(text) {
-    if (typeof CompressionStream !== "function") return null;
-    try {
-      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("deflate"));
-      return new Uint8Array(await new Response(stream).arrayBuffer());
-    } catch { return null; }
+    try { return await deflateBytes(new TextEncoder().encode(text)); } catch { return null; }
   }
   async function decompressJsonBytes(bytes) {
-    if (typeof DecompressionStream !== "function")
-      throw new Error("This browser cannot decompress Projectium .deflate files.");
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
-    return new Response(stream).text();
+    return new TextDecoder().decode(await inflateBytes(bytes));
   }
   function bytesToBase64(bytes) {
     let binary = "";
@@ -5697,7 +5702,7 @@ try {
       const button = $(`#export-choose-${id}`);
       const name = $(`#export-target-name-${id}`);
       if (!checkbox || !button || !name) continue;
-      if (typeof window.showSaveFilePicker !== "function") {
+      if (typeof window.showOpenFilePicker !== "function" && typeof window.showSaveFilePicker !== "function") {
         checkbox.disabled = true;
         button.disabled = true;
         continue;
@@ -5718,10 +5723,14 @@ try {
         }
         const baseName = `${(doc.meta.workspace || "projectium").replace(/[^\w.-]+/g, "-")}${targetExtension}`;
         try {
-          const handle = await window.showSaveFilePicker({
-            suggestedName: baseName,
+          const picker = window.showOpenFilePicker || window.showSaveFilePicker;
+          const options = {
+            multiple: false,
             types: [{ description: "Projectium export", accept: { [targetMime]: [targetExtension] } }],
-          });
+          };
+          if (picker === window.showSaveFilePicker) options.suggestedName = baseName;
+          const picked = await picker.call(window, options);
+          const handle = Array.isArray(picked) ? picked[0] : picked;
           exportTargetHandles.set(key, handle);
           checkbox.checked = true;
           name.textContent = handle.name;
@@ -5733,7 +5742,7 @@ try {
   }
   async function saveExportBlob(blob, filename, targetKey) {
     const checkbox = targetKey && $(`#export-replace-${targetKey}`);
-    const handle = checkbox?.checked ? exportTargetHandles.get(targetKey) : null;
+    const handle = exportTargetHandles.get(targetKey) || (checkbox?.checked ? exportTargetHandles.get(targetKey) : null);
     if (handle) {
       const writable = await handle.createWritable();
       await writable.write(blob);
@@ -5937,6 +5946,9 @@ try {
       option.textContent = doc.meta.workspace || "Meu projeto";
       select.appendChild(option);
     }
+    select.value = records.some((record) => record.id === activeWorkspaceId)
+      ? activeWorkspaceId
+      : select.options[0]?.value || "";
     return records;
   }
   function riskAcknowledged() {
@@ -5983,7 +5995,7 @@ try {
     $("#workspace-dialog").close();
     $("#storage-recovery-banner").hidden = true;
     render();
-    if (location.hash && !location.hash.startsWith("#project=") && !location.hash.startsWith("#projectz="))
+    if (location.hash && !location.hash.startsWith("#project=") && !location.hash.startsWith("#projectz=") && !location.hash.startsWith("#projectb="))
       openNodeByReference(location.hash);
     await updateStorageStatus();
     await inspectLinkedFile();
@@ -6000,7 +6012,7 @@ try {
   async function startNewWorkspace(withFile = false) {
     if (!acceptStorageRisk()) return;
     const fresh = initialDocument();
-    fresh.meta.workspace = "Meu project";
+    fresh.meta.workspace = "Meu projeto";
     const created = await WorkspaceStorage.saveAs(fresh, fresh.meta.workspace);
     await activateWorkspace(created.id);
     if (withFile) {
@@ -6125,9 +6137,11 @@ try {
   }
   async function copyProjectShareLink(projectData) {
     const data = JSON.stringify(projectData);
-    const compressed = await compressJsonText(data);
+    const bosCompressed = await compressBOS(projectData);
+    const compressed = bosCompressed || await compressJsonText(data);
+    const marker = bosCompressed ? "projectb" : compressed ? "projectz" : "project";
     const bytes = bytesToBase64Url(compressed || new TextEncoder().encode(data));
-    const url = `${PROJECTIUM_BASE_URL}#${compressed ? "projectz" : "project"}=${bytes}`;
+    const url = `${PROJECTIUM_BASE_URL}#${marker}=${bytes}`;
     if (url.length > MAX_SHARE_URL_LENGTH) {
       showToast(t("export.launcherTooLarge"));
       return;
@@ -6377,16 +6391,15 @@ try {
     void WorkspaceStorage.flush().catch(() => {});
   });
   async function consumeProjectDeepLink() {
-    const match = location.hash.match(/^#project(z)?=([A-Za-z0-9_-]+)$/);
+    const match = location.hash.match(/^#(projectb|projectz|project)=([A-Za-z0-9_-]+)$/);
     if (!match) return false;
     try {
       if (location.hash.length > MAX_SHARE_URL_LENGTH)
         throw new Error(t("export.launcherTooLarge"));
       const bytes = bytesFromBase64Url(match[2]);
-      const raw = match[1]
-        ? await decompressJsonBytes(bytes)
-        : new TextDecoder().decode(bytes);
-      const parsed = JSON.parse(raw);
+      const parsed = match[1] === "projectb"
+        ? await decompressBOS(bytes)
+        : JSON.parse(match[1] === "projectz" ? await decompressJsonBytes(bytes) : new TextDecoder().decode(bytes));
       const check = validateDocument(parsed, { allowOlder: true });
       if (!check.ok) throw new Error(check.message);
       const imported = normalizeDocument(parsed);
@@ -7638,7 +7651,7 @@ try {
   persistSkinPreferences(skinPreferences);
   $("#workspace-name").value = doc.meta.workspace || "Meu projeto";
   loadLocale().then(() => {
-    if (location.hash.startsWith("#project=") || location.hash.startsWith("#projectz=")) void consumeProjectDeepLink();
+    if (location.hash.startsWith("#project=") || location.hash.startsWith("#projectz=") || location.hash.startsWith("#projectb=")) void consumeProjectDeepLink();
   });
   // Update clock nodes without repainting the whole graph more than once per minute.
   setInterval(() => {

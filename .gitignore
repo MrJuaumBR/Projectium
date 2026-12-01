@@ -2,3 +2,4 @@
 TODO.md
 prompt.txt
 *.zip
+__pycache__/
